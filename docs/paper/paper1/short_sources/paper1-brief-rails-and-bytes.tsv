@@ -1,0 +1,1118 @@
+id	printed	context	kind	source_file	source_locator	source_excerpt	derivation
+rb0-001	one	On one M3 Max laptop, after sub	count	docs/paper/paper1/paper1.md	## Abstract	A laptop's built-in power sensors report an average about every tenth of a second, so the boundary between two phases of a language-model request falls inside a record. We ask what such sensors can attribute to a request, in two pre-registered, blinded studies on one Apple M3 Max laptop.	
+rb0-002	M3 Max	On one M3 Max laptop, after	name				
+rb0-003	36	ine rails took 36% to 38% (four	derived				af-194 * 100; 0 dp nearest
+rb0-004	38	ls took 36% to 38% (four medians	derived				af-195 * 100; 0 dp nearest
+rb0-005	four	ok 36% to 38% (four medians) of ad	count				enumerated: 1.7B floor; 8B floor; 1.7B contrast; 8B contrast
+rb0-006	two	tery input for two models. An 8-b	count	docs/paper/paper1/paper1.md	### 3.4 Whole-machine cross-check	S1 gives the rails' share ρ of the energy a request added above its idle baseline at the DC input plus the battery term. For the two measured models its median was 0.36 to 0.38. No member run fell outside the registered hard plausibility band, every within-mo	
+rb0-007	8	two models. An 8-billion-parame	copy	docs/paper/paper1/paper1-short.md	## 5. Study design	**Models and workloads.** Study 1 tests 4-bit MLX checkpoints of Qwen3-1.7B and Qwen3-8B, with model files, tokenizer, runtime, and sampler hash-pinned. The **decode workload** runs one fixed 42-token prompt with gre	
+rb0-008	146.63	ter model used 146.63 J more process	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-009	101.81	ing tokens and 101.81 J more on the	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-010	1.7	prompt than a 1.7-billion-parame	copy	docs/paper/paper1/paper1-short.md	## 5. Study design	ut tokens (decode reported); the **prefill workload** runs one fixed 2,048-token prompt (shortest tested length where every trial 1.7B run overlapped at least five records; prefill reported). Results apply only to this prompt, prompt length, stack, and laptop.	
+rb0-011	10.18	r model, above 10.18 J and 8.84 J c	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-012	8.84	ve 10.18 J and 8.84 J cutoffs (pha	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-013	2	hecked). Study 2 locked three-m	structural				
+rb0-014	three	Study 2 locked three-model fits (ac	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-015	seven	fore releasing seven other models'	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	The seven **held-out** models	
+rb0-016	four	ered energies (four dense, three m	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	are predicted from those lines: four dense (Qwen3-14B	
+rb0-017	three	s (four dense, three mixture-of-exp	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-018	1	## 1. Introduction	structural				
+rb0-019	1	ly on laptops [1] [2]. Each req	structural				
+rb0-020	2	n laptops [1] [2]. Each request	structural				
+rb0-021	two	text units) in two phases: **pref	count	docs/paper/paper1/paper1.md	### 1.1 The question	A language-model request has two phases: in *prefill* the model reads the prompt and computes the first output token, and in *decode* it writes each later toke	
+rb0-022	first	prompt for the first token, and **d	structural				
+rb0-023	one	*decode** runs one **forward pass	count	docs/paper/paper1/paper1.md	### F.1 The two phases and the sampler (Section 1.1)	prompt and computes the first output token. In **decode** it produces each later token with one *forward pass*	
+rb0-024	one	orward pass** (one network evalua	count	docs/paper/paper1/paper1.md	### F.1 The two phases and the sampler (Section 1.1)	prompt and computes the first output token. In **decode** it produces each later token with one *forward pass*	
+rb0-025	9	from memory) [9] [10], not ene	structural				
+rb0-026	10	m memory) [9] [10], not energy f	structural				
+rb0-027	100	er records** (~100 ms processor a	copy	docs/paper/paper1/paper1.md	### 3.1 The machine, the sampler and the measurement boundary	asked for one record every 100 ms	
+rb0-028	one	On one M3 Max laptop, **Study 1	count	docs/paper/paper1/paper1.md	## Abstract	A laptop's built-in power sensors report an average about every tenth of a second, so the boundary between two phases of a language-model request falls inside a record. We ask what such sensors can attribute to a request, in two pre-registered, blinded studies on one Apple M3 Max laptop.	
+rb0-029	M3 Max	On one M3 Max laptop, **Stud	name				
+rb0-030	1	aptop, **Study 1** compares pro	structural				
+rb0-031	2	drift; **Study 2** tests whethe	structural				
+rb0-032	ten	energy across ten models tracks	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	**Models.** Table 7 lists ten 4-bit or 8-bit MLX checkpoints. The frozen manifest identified in its caption records	
+rb0-033	2	ed time. Study 2's draft rules	structural				
+rb0-034	20	ic) on October 20,	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, first draft ("the 20 October draft") | `d1223517f` | committed 2026-10-20 08:04 PDT; branch `docs/2026-10-20-bytes-registration` created on origin w	
+rb0-035	2026	on October 20, 2026 before any Stu	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, first draft ("the 20 October draft") | `d1223517f` | committed 2026-10-20 08:04 PDT; branch `docs/2026-10-20-bytes-registration` created on origin with this commit at 2026-10-20 15:18:49 UTC (0	
+rb0-036	2	fore any Study 2 power was meas	structural				
+rb0-037	3	-registered** [3]) and sealed O	structural				
+rb0-038	25	sealed October 25 after two open	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration sealed (pass 1) | `6731d5249` | 2026-10-25 01:25 PDT | commit |	
+rb0-039	two	tober 25 after two open diagnosti	count	../brief-checks/prereg-audit-sol/AUDIT.md	## Verdict	velope and verdict rules, the size-in-memory-first MoE rule, and the per-family Bonferroni divisors. The 25 October seal followed two unblinded, non-claim checks. H supplied the evidence for retaining the 8-bit model and for the signed battery correction, its	
+rb0-040	two	rted estimate (two rules amended	count	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	8. Two rules changed during collection: the last permitted session start moved from 2 to 5 November (27 October;	
+rb0-041	two	d masked until two dated releases	count	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	program; under the corrected program none was above it (deviation BY-AGREE-2; counts per stage in Section 7.5). | BY-BLIND-1, the two held-out timing reads of 27 and 28 October 2026 (Section 8.3 and Table E2); BY-LABEL-1, ruled on 12 November 2026 and entered	
+rb0-042	12	es on November 12 (publishing fi	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	12 November 2026 the predictions and the stage-1 summaries were committed	
+rb0-043	3	es on December 3 [4] (Appendix	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	the stage-2 release record was pushed on 3 December 2026	
+rb0-044	4	on December 3 [4] (Appendix B;	structural				
+rb0-045	5	ounter checks [5] [6] [7] omit	structural				
+rb0-046	6	er checks [5] [6] [7] omit Appl	structural				
+rb0-047	7	hecks [5] [6] [7] omit Apple Si	structural				
+rb0-048	7	phase studies [7] [8] omit time	structural				
+rb0-049	8	e studies [7] [8] omit timestam	structural				
+rb0-050	11	el benchmarks [11] [2] [1] neith	structural				
+rb0-051	2	nchmarks [11] [2] [1] neither l	structural				
+rb0-052	1	] [2] [1] neither lock	structural				
+rb0-053	2	## 2. Power path an	structural				
+rb0-054	one	data come from one Apple M3 Max l	count	docs/paper/paper1/paper1.md	## Abstract	A laptop's built-in power sensors report an average about every tenth of a second, so the boundary between two phases of a language-model request falls inside a record. We ask what such sensors can attribute to a request, in two pre-registered, blinded studies on one Apple M3 Max laptop.	
+rb0-055	M3 Max	from one Apple M3 Max laptop running	name				
+rb0-056	3	eport, Section 3, Table 16). Th	structural				
+rb0-057	16	ction 3, Table 16). Three uncali	structural				
+rb0-058	Three	3, Table 16). Three uncalibrated s	count				enumerated: meter; battery gauge; rail estimates
+rb0-059	KM003C	}$); a POWER-Z KM003C **USB-C meter*	name				
+rb0-060	zero	e discharging; zero draw in primar	copy	configs/campaigns/v5_claim_25g83/analysis_plan_block5.md	### 8.2 Whole-machine cross-check (registered descriptive analysis; never a claim number)	when a B0AC read inside the member's measured request is not zero	
+rb0-061	1	primary Study 1).	structural				
+rb0-062	1	![Figure 1: Power path an	structural				
+rb0-063	1	*Figure 1. Schematic (no	structural				
+rb0-064	three	{\mathrm{rem}}$ combines three uncalibrated sources (me	count				enumerated: meter; battery gauge; rail estimates
+rb0-065	three	osses, and all three sources' error	count				enumerated: meter; battery gauge; rail estimates
+rb0-066	16	report, Table 16, Appendix C).	structural				
+rb0-067	75	un opens with ~75 s of idle reco	copy	docs/paper/paper1/paper1.md	### F.6 A run and its phases in full (Section 4.1)	sampler records the quiet machine for a fixed number of records (576, about 75 s); **idle admission**, a set of	
+rb0-068	1	n across Study 1's three primar	structural				
+rb0-069	three	ross Study 1's three primary sessio	count	docs/paper/paper1/paper1.md	### G.6 Blinding and release in full (Section 5.6)	the three analysed sessions' harvest records	
+rb0-070	two	mary sessions (two single-model s	count				enumerated: 1.7B floor; 8B floor
+rb0-071	one	both models in one comparison ses	count	docs/paper/paper1/paper1.md	## 4. Phase attribution with explicit limits	| Contrast, its intervals, Holm-adjusted p and leave-one-quad-out (4.8) | At least five kept contrast quads of one session | Table 5; Section 6.5 | The outcome word, by precedence; verdict influence bars L2 |	
+rb0-072	4	cted runs) for 4-bit-weight Qwe	copy	docs/paper/paper1/paper1.md	## Abstract	time overlap with the phase, for Qwen3-1.7B and Qwen3-8B at 4 bits. On M3 Max / MLX / powermetrics SoC rails, from one session	
+rb0-073	Qwen3-1.7B	r 4-bit-weight Qwen3-1.7B and Qwen3-8B:	name				
+rb0-074	Qwen3-8B	Qwen3-1.7B and Qwen3-8B: the four sess	name				
+rb0-075	four	Qwen3-8B: the four session-by-mod	count				enumerated: 1.7B floor; 8B floor; 1.7B contrast; 8B contrast
+rb0-076	36	ians spanned **36% to 38%** as r	derived				af-194 * 100; 0 dp nearest
+rb0-077	38	anned **36% to 38%** as reported	derived				af-195 * 100; 0 dp nearest
+rb0-078	3.4	eport, Section 3.4, Table S1, App	structural				
+rb0-079	S1	ion 3.4, Table S1, Appendix F.4)	structural				
+rb0-080	F.4	e S1, Appendix F.4). None of thos	structural				
+rb0-081	three	None of those three sessions passe	count	docs/paper/paper1/paper1.md	### G.6 Blinding and release in full (Section 5.6)	the three analysed sessions' harvest records	
+rb0-082	3	## 3. Study 1: phas	structural				
+rb0-083	1	## 3. Study 1: phase energie	structural				
+rb0-084	1	Study 1 measures phase	structural				
+rb0-085	two	e energies for two 4-bit-weight m	count	docs/paper/paper1/paper1.md	### 6.2 Reported phase energies	decode phase. The two models were measured in separate sessions in a fixed order, and the 42-token prefill of the	
+rb0-086	4	ergies for two 4-bit-weight mod	copy	docs/paper/paper1/paper1.md	## Abstract	time overlap with the phase, for Qwen3-1.7B and Qwen3-8B at 4 bits. On M3 Max / MLX / powermetrics SoC rails, from one session	
+rb0-087	Qwen3-1.7B	weight models (Qwen3-1.7B and Qwen3-8B)	name				
+rb0-088	Qwen3-8B	Qwen3-1.7B and Qwen3-8B) across three	name				
+rb0-089	three	en3-8B) across three primary sessio	count	docs/paper/paper1/paper1.md	### G.6 Blinding and release in full (Section 5.6)	the three analysed sessions' harvest records	
+rb0-090	one	imary sessions—one single-model *	count				enumerated: one floor session per model
+rb0-091	one	per model plus one **contrast ses	count	docs/paper/paper1/paper1.md	## 4. Phase attribution with explicit limits	| Contrast, its intervals, Holm-adjusted p and leave-one-quad-out (4.8) | At least five kept contrast quads of one session | Table 5; Section 6.5 | The outcome word, by precedence; verdict influence bars L2 |	
+rb0-092	2	supply Section 2's share, and r	structural				
+rb0-093	three	nd repeats all three across nine **	count	docs/paper/paper1/paper1.md	### G.6 Blinding and release in full (Section 5.6)	the three analysed sessions' harvest records	
+rb0-094	nine	l three across nine **replication*	count	docs/paper/paper1/paper1.md	### G.4 The replication block in full (Section 5.4)	three counting sessions per pack, nine in total	
+rb0-095	four	on later days (four contrast sessi	count	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	146.63 to 147.38 J and 101.67 to 102.05 J, the four sessions' decode and prefill contrasts	
+rb0-096	42	orkloads use a 42-token prompt f	copy	docs/paper/paper1/paper1.md	### 5.1 Models, workloads and stack	is one fixed 42-token prompt, with greedy generation forced	
+rb0-097	512	pt for decode (512 returned token	copy	docs/paper/paper1/paper1.md	### 6.2 Reported phase energies	interval. Decode per-token values divide by the 512 runtime-observed output tokens, 511 of them generated in the	
+rb0-098	511	turned tokens, 511 in decode) and	copy	docs/paper/paper1/paper1.md	### 6.2 Reported phase energies	interval. Decode per-token values divide by the 512 runtime-observed output tokens, 511 of them generated in the	
+rb0-099	2,048	decode) and a 2,048-token prompt f	copy	docs/paper/paper1/paper1.md	### 5.1 Models, workloads and stack	one fixed prompt of exactly 2,048 tokens	
+rb0-100	46	f prefill ends 46 ms into a 100	copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	46 ms	
+rb0-101	100	s 46 ms into a 100 ms, 40 W recor	copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	100 ms: the record's time span	
+rb0-102	40	into a 100 ms, 40 W record, pref	copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	average 40 W	
+rb0-103	40	prefill gets $40\text{ W} \time	copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	average 40 W	
+rb0-104	0.046	ext{ W} \times 0.046\text{ s} = 1.8	copy	docs/paper/paper1/paper1-short.md	### 4.1 Splitting a power record between phases	hat phase (Figure 2a). Illustratively, if prefill ends 46 ms into a 100 ms, 40 W record, prefill gets 1.84 J ($40\text{ W} \times 0.046\text{ s}$) and decode gets 2.16 J ($40\text{ W} \times 0.054\text{ s}$). No idle power is subtracted, so phase energies are	
+rb0-105	1.84	046\text{ s} = 1.84\text{ J}$ and	derived				am-014 * am-016 / 1000; 2 dp nearest
+rb0-106	2.16	d decode gets $2.16\text{ J}$, whi	derived				am-014 * (am-015 - am-016) / 1000; 2 dp nearest
+rb0-107	46	that boundary 46 ms earlier mov	copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	46 ms	
+rb0-108	1.84	earlier moves 1.84 J to decode (f	derived				am-014 * am-016 / 1000; 2 dp nearest
+rb0-109	4.1	eport, Section 4.1). Because `pow	structural				
+rb0-110	10	r session runs 10 single **repea	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	10 **absolute repeats** (single runs) and 10 **null quads**	
+rb0-111	10	*repeats** and 10 four-run same-	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	10 **absolute repeats** (single runs) and 10 **null quads**	
+rb0-112	four	peats** and 10 four-run same-model	count	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	A **quad** is four consecutive runs in the order A,	
+rb0-113	1	ups** (ordered 1–2–2–	structural				
+rb0-114	2	s** (ordered 1–2–	structural				
+rb0-115	2	–2–1; middle two	structural				
+rb0-116	1	–2–2–1; middle two mi	structural				
+rb0-117	two	–2–2–1; middle two minus outer	count	docs/paper/paper1/paper1-short.md	### 4.4 Reported phase energy, interval, and attribution floor	A **cell** is one reported phase energy (model, phase, session). A **floor session** measures one model's cells and floors using 1	
+rb0-118	two	minus outer two isolates ordin	count	docs/paper/paper1/paper1-short.md	### 4.4 Reported phase energy, interval, and attribution floor	A **cell** is one reported phase energy (model, phase, session). A **floor session** measures one model's cells and floors using 1	
+rb0-119	Two	ry variation). Two distinct calcu	count				enumerated: cell interval; detection floor
+rb0-120	1	1. *Cell interva	structural				
+rb0-121	0.2	he registered $0.2/0.8$ weighted	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-122	0.8	egistered $0.2/0.8$ weighted mean	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-123	95	interval) its 95% Student-$t$ h	derived				(in-031 + in-031 - 1) * 100; 0 dp nearest
+rb0-124	half	5% Student-$t$ half-width $h$, wei	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-125	half	ing bound, and half the drift allo	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-126	1.7B	). For primary 1.7B decode, $m = 5	name				
+rb0-127	51.21	B decode, $m = 51.21\text{ J}$ with	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request,	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49]	
+rb0-128	0.0980	}$ with terms $0.0980$, $1.69$, and	copy	docs/paper/paper1/paper1.md	Table S5. Components of the intervals of Table	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 |	
+rb0-129	1.69	rms $0.0980$, $1.69$, and $0.486\t	copy	docs/paper/paper1/paper1.md	### H.2 Reported phase energies: components and labelled lines (Section 6.2)	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 | d117fq31p7-df-ph-decode-abs-r06 | 1.15 |	
+rb0-130	0.486	, $1.69$, and $0.486\text{ J}$ yiel	copy	docs/paper/paper1/paper1.md	### H.2 Reported phase energies: components and labelled lines (Section 6.2)	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 | d117fq31p7-df-ph-decode-abs-r06 | 1.15 |	
+rb0-131	48.92	J}$ yields **$[48.92, 53.49]\text{	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request,	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49]	
+rb0-132	53.49	lds **$[48.92, 53.49]\text{ J}$** (	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request,	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49]	
+rb0-133	2	2. *Detection fl	structural				
+rb0-134	95	y **point floor** as the larger of the largest absolute value and the 95% Student-$t$ prediction term $t_{\mathrm{crit}} s \sqrt{1 + 1/n}$ (ad	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	two-sided 95% prediction	
+rb0-135	1	crit}} s \sqrt{1 +	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	t × s × √(1 + 1/n), with s the sample	
+rb0-136	1	+ 1/n}$ (adding th	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	t × s × √(1 + 1/n), with s the sample	
+rb0-137	2	imum over all $2^n$ low/high ti	copy	docs/paper/paper1/paper1.md	### D.4 Detection floor: corner enumeration, small-sample guard and example	found over all 2ⁿ corners of the box of values	
+rb0-138	9	iply by $\sqrt{9/(n - 1)}$ for	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five	
+rb0-139	1	$\sqrt{9/(n - 1)}$ for $5 \le	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five	
+rb0-140	5	(n - 1)}$ for $5 \le n < 10$ (u	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five (Appendix D.4).	
+rb0-141	10	for $5 \le n < 10$ (undefined be	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	udes its small-sample guard where n < 10, followed by the floor session's whole gross drift allowance; the floor-gate colum	
+rb0-142	5	ndefined below 5), and (iv) add	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five (Appendix D.4).	
+rb0-143	1.7B	m. For primary 1.7B decode ($n = 1	name				
+rb0-144	10	B decode ($n = 10$ repeats, guar	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-145	1	repeats, guard 1), the point fl	copy	configs/campaigns/v5_claim_25g83/analysis_plan_block5.md	## 5. Estimator 2: detection floors	- **guard**: g(n) = 1 for n ≥ 10 and √(9/(n − 1)) for 5 ≤ n < 10 (`small_sample_guard_factor`): g(9) = 1.0607,	
+rb0-146	0.591	int floor is **0.591 J**, timing co	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-147	4.79	widen it to **4.79 J**, and addin	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-148	0.973	, and adding **0.973 J** drift give	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 |	
+rb0-149	5.77	drift gives **5.77 J** (above the	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| decode | 5.77 | 2.97 |	
+rb0-150	2.97	* (above the **2.97 J** null-group	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| Qwen3-1.7B | decode | 5.77 | 2.97 |	
+rb0-151	Qwen3-1.7B	| Qwen3-1.7B | decode (42 t	name				
+rb0-152	42	1.7B | decode (42 tok.) | 51.21	copy	docs/paper/paper1/paper1.md	### 5.1 Models, workloads and stack	is one fixed 42-token prompt, with greedy generation forced	
+rb0-153	51.21	de (42 tok.) | 51.21 | [48.92, 53.4	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49] | 0.1000 | 2.13 |	
+rb0-154	48.92	k.) | 51.21 | [48.92, 53.49] | 5.77	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49] | 0.1000 | 2.13 |	
+rb0-155	53.49	1.21 | [48.92, 53.49] | 5.77 | 149.	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49] | 0.1000 | 2.13 |	
+rb0-156	5.77	8.92, 53.49] | 5.77 | 149.65 | 0.3	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 2.97 | 5.77 | 0.973 |	
+rb0-157	149.65	3.49] | 5.77 | 149.65 | 0.34 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | decode | 51.21 | 149.65 | 0.34 | pending | pending | pending | pending |	
+rb0-158	0.34	.77 | 149.65 | 0.34 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | decode | 51.21 | 149.65 | 0.34 | pending | pending | pending | pending |	
+rb0-159	Qwen3-1.7B	| Qwen3-1.7B | prefill (2,0	name				
+rb0-160	2,048	.7B | prefill (2,048 tok.) | 26.25	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | prefill (2,048) | 26.25 | [23.32, 29.19] | 0.01282 | 2.73 |	
+rb0-161	26.25	(2,048 tok.) | 26.25 | [23.32, 29.1	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | prefill (2,048) | 26.25 | [23.32, 29.19] | 0.01282 | 2.73 |	
+rb0-162	23.32	k.) | 26.25 | [23.32, 29.19] | 8.22	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | prefill (2,048) | 26.25 | [23.32, 29.19] | 0.01282 | 2.73 |	
+rb0-163	29.19	6.25 | [23.32, 29.19] | 8.22 | 57.8	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | prefill (2,048) | 26.25 | [23.32, 29.19] | 0.01282 | 2.73 |	
+rb0-164	8.22	3.32, 29.19] | 8.22 | 57.85 | 0.45	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 3.41 | 8.22 | 0.973 |	
+rb0-165	57.85	9.19] | 8.22 | 57.85 | 0.45 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | prefill (2,048) | 26.25 | 57.85 | 0.45 | pending | pending | — | pending |	
+rb0-166	0.45	8.22 | 57.85 | 0.45 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | prefill (2,048) | 26.25 | 57.85 | 0.45 | pending | pending | — | pending |	
+rb0-167	Qwen3-8B	| Qwen3-8B | decode (42 t	name				
+rb0-168	42	3-8B | decode (42 tok.) | 198.36	copy	docs/paper/paper1/paper1.md	### 5.1 Models, workloads and stack	is one fixed 42-token prompt, with greedy generation forced	
+rb0-169	198.36	de (42 tok.) | 198.36 | [195.23, 201	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | decode | 198.36 | [195.23, 201.49] | 0.3874 | 2.86 |	
+rb0-170	195.23	.) | 198.36 | [195.23, 201.49] | 10.	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | decode | 198.36 | [195.23, 201.49] | 0.3874 | 2.86 |	
+rb0-171	201.49	.36 | [195.23, 201.49] | 10.18 | 589	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | decode | 198.36 | [195.23, 201.49] | 0.3874 | 2.86 |	
+rb0-172	10.18	.23, 201.49] | 10.18 | 589.25 | 0.3	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 3.80 | 10.18 | 1.17 |	
+rb0-173	589.25	.49] | 10.18 | 589.25 | 0.34 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-8B | decode | 198.36 | 589.25 | 0.34 | pending | pending | pending | pending |	
+rb0-174	0.34	.18 | 589.25 | 0.34 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-8B | decode | 198.36 | 589.25 | 0.34 | pending | pending | pending | pending |	
+rb0-175	Qwen3-8B	| Qwen3-8B | prefill (2,0	name				
+rb0-176	2,048	-8B | prefill (2,048 tok.) | 128.28	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | prefill (2,048) | 128.28 | [125.19, 131.38] | 0.06264 | 2.85 |	
+rb0-177	128.28	(2,048 tok.) | 128.28 | [125.19, 131	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | prefill (2,048) | 128.28 | [125.19, 131.38] | 0.06264 | 2.85 |	
+rb0-178	125.19	.) | 128.28 | [125.19, 131.38] | 8.8	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | prefill (2,048) | 128.28 | [125.19, 131.38] | 0.06264 | 2.85 |	
+rb0-179	131.38	.28 | [125.19, 131.38] | 8.84 | 285.	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | prefill (2,048) | 128.28 | [125.19, 131.38] | 0.06264 | 2.85 |	
+rb0-180	8.84	.19, 131.38] | 8.84 | 285.62 | 0.4	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 4.39 | 8.84 | 1.17 |	
+rb0-181	285.62	1.38] | 8.84 | 285.62 | 0.45 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-8B | prefill (2,048) | 128.28 | 285.62 | 0.45 | pending | pending | — | pending |	
+rb0-182	0.45	.84 | 285.62 | 0.45 |	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-8B | prefill (2,048) | 128.28 | 285.62 | 0.45 | pending | pending | — | pending |	
+rb0-183	1	*Table 1. Primary rail	structural				
+rb0-184	one	single-source (one-program) USB-C	count	docs/paper/paper1/paper1.md	Table 18.	*Table 18. Phase descriptives of the four primary cells. The Table 2 energy is the registered mean, M3 Max / MLX / powermetrics So	
+rb0-185	51.21	shares (e.g., $51.21 / 149.65 \appr	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49] | 0.1000 | 2.13 |	
+rb0-186	149.65	e.g., $51.21 / 149.65 \approx 0.34$;	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | decode | 51.21 | 149.65 | 0.34 | pending | pending | pending | pending |	
+rb0-187	0.34	149.65 \approx 0.34$; no battery/i	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | decode | 51.21 | 149.65 | 0.34 | pending | pending | pending | pending |	
+rb0-188	2	report, Tables 2–6, 18,	structural				
+rb0-189	6	port, Tables 2–6, 18, 20, S10).	structural				
+rb0-190	18	t, Tables 2–6, 18, 20, S10).*	structural				
+rb0-191	20	ables 2–6, 18, 20, S10).*	structural				
+rb0-192	S10	s 2–6, 18, 20, S10).*	structural				
+rb0-193	10	sion schedules 10 four-run paire	copy	docs/paper/paper1/paper1.md	### G.2 Packs and the shape of a session in full (Section 5.2)	each half holds 10 contrast quads (40	
+rb0-194	four	n schedules 10 four-run paired gro	count	docs/paper/paper1/paper1.md	### 4.3 Reported phase energy and its interval (weights and example in Appendix D.3)	A **reported cell** is one energy per model and phase from one session: absolute repeats (single runs) and null quads, each quad four runs A, B, B, A of one model and workload, so that its sides differ only through the instrument and the machine. With at leas	
+rb0-195	1.7B	phase ordered 1.7B, 8B, 8B,	name				
+rb0-196	8B	per phase ordered 1.7B, 8B,	name				
+rb0-197	8B	, 8B, 1.7B (middle-	name				
+rb0-198	1.7B	, 8B, 8B, 1.7B (middle-two me	name				
+rb0-199	two	, 1.7B (middle-two mean minus out	count	docs/paper/paper1/paper1-short.md	### 4.6 Comparing two models	recorded allowances). Decode and prefill are tested together as one **family** (tests sharing one 0.05 false-positive budget) via two-sided $t$-tests and Holm's correction at $\alpha = 0.05$ [20] (Appendix C), plus leave-one-quad-out checks. Each comparison ta	
+rb0-200	two	an minus outer-two mean; at least	count	docs/paper/paper1/paper1-short.md	### 4.6 Comparing two models	recorded allowances). Decode and prefill are tested together as one **family** (tests sharing one 0.05 false-positive budget) via two-sided $t$-tests and Holm's correction at $\alpha = 0.05$ [20] (Appendix C), plus leave-one-quad-out checks. Each comparison ta	
+rb0-201	5	mean; at least 5 kept per phase	copy	docs/paper/paper1/paper1.md	### H.5 The two model contrasts in full (Section 6.5)	the verdict; the 5 leave-one-out estimates run from 101.68 to 101.87 J, each over 4 quads, one fewer than a contrast's minimum of 5 kept quads (Section 4.8); the registered check recomputes the contrast on the remaining quads and does not re-apply that minimum	
+rb0-202	5.77	y block, $\max(5.77, 10.18) = \mat	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 2.97 | 5.77 | 0.973 |	
+rb0-203	10.18	k, $\max(5.77, 10.18) = \mathbf{	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 3.80 | 10.18 | 1.17 |	
+rb0-204	10.18	) = \mathbf{10.18\text{ J}}$ for	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-205	8.22	code and $\max(8.22, 8.84) = \math	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 3.41 | 8.22 | 0.973 |	
+rb0-206	8.84	nd $\max(8.22, 8.84) = \mathbf{	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 4.39 | 8.84 | 1.17 |	
+rb0-207	8.84	) = \mathbf{8.84\text{ J}}$ for	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-208	Qwen3-8B	$ for prefill. Qwen3-8B exceeded 1.7B	name				
+rb0-209	1.7B	n3-8B exceeded 1.7B by **146.63 J*	name				
+rb0-210	146.63	eded 1.7B by **146.63 J** in decode	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-211	141.35	n interval** $[141.35, 151.91]\text{	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-212	151.91	al** $[141.35, 151.91]\text{ J}$, wi	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-213	95	, widening the 95% statistical i	copy	docs/paper/paper1/paper1.md	### 6.5 The two model contrasts	within-session 95% interval [146.44, 146.82] J	
+rb0-214	101.81	owances) and **101.81 J** in prefill	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-215	95.80	in prefill ($[95.80, 107.82]\text{	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-216	107.82	fill ($[95.80, 107.82]\text{ J}$), e	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-217	zero	vals excluding zero, surviving Hol	count	docs/paper/paper1/paper1.md	### 6.5 The two model contrasts	rt is the within-session 95% interval [146.44, 146.82] J). The estimate exceeds the floor gate of 10.18 J, both intervals exclude zero, Holm's correction rejects, and leaving out any one quad changes none of these. This is a comparative (L2) result under the r	
+rb0-218	two	ion across the two phases (contro	count	docs/paper/paper1/paper1-short.md	### 4.6 Comparing two models	recorded allowances). Decode and prefill are tested together as one **family** (tests sharing one 0.05 false-positive budget) via two-sided $t$-tests and Holm's correction at $\alpha = 0.05$ [20] (Appendix C), plus leave-one-quad-out checks. Each comparison ta	
+rb0-219	four	hen any single four-run group is d	count	docs/paper/paper1/paper1.md	### 4.3 Reported phase energy and its interval (weights and example in Appendix D.3)	A **reported cell** is one energy per model and phase from one session: absolute repeats (single runs) and null quads, each quad four runs A, B, B, A of one model and workload, so that its sides differ only through the instrument and the machine. With at leas	
+rb0-220	8B	ine power over 8B's longer runti	name				
+rb0-221	three	pendix A). All three replication co	count	docs/paper/paper1/paper1.md	### 6.5 The two model contrasts	(c) The three counting replication contrast sessions	
+rb0-222	four	sion and sign (four-session SDs of	count	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	146.63 to 147.38 J and 101.67 to 102.05 J, the four sessions' decode and prefill contrasts	
+rb0-223	0.25	trast means: **0.25%** decode, **0	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Between-session standard deviation of a contrast over its mean | Table 6, four sessions: 0.364 ÷ 147.17, 0.165 ÷ 101.83 (computed and compared) | 0.25% (decode), 0.16% (prefill) | 0.25% and 0.16% |	
+rb0-224	0.16	5%** decode, **0.16%** prefill), a	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Between-session standard deviation of a contrast over its mean | Table 6, four sessions: 0.364 ÷ 147.17, 0.165 ÷ 101.83 (computed and compared) | 0.25% (decode), 0.16% (prefill) | 0.25% and 0.16% |	
+rb0-225	nine	fill), and all nine replication se	count	docs/paper/paper1/paper1.md	### H.8 Replication in full (Section 6.8)	is carried, by all nine replication sessions	
+rb0-226	first	sion checks on first attempt, with	structural				
+rb0-227	2	h Replications 2 and 3 sharing	copy	docs/paper/paper1/paper1.md	### H.8 Replication in full (Section 6.8)	| r2-gamma | GAMMA | 2 | decode: 10 quads; 2,048-token prefill: 9 quads | `trace_csv_plist_mismatch` × 3 | passed | r3-alpha (next counting session), r	
+rb0-228	3	ications 2 and 3 sharing one 1.	copy	docs/paper/paper1/paper1.md	### H.8 Replication in full (Section 6.8)	| r3-gamma | GAMMA | 3 | decode: 10 quads; 2,048-token prefill: 10 quads | none | passed | r3-alpha (same round), r3-beta (same round) | `code.executed	
+rb0-229	one	and 3 sharing one 1.7B floor ses	count				enumerated: r3-alpha
+rb0-230	1.7B	3 sharing one 1.7B floor session	name				
+rb0-231	8B	eping separate 8B floor sessions	name				
+rb0-232	6	report, Table 6a). A second pr	structural				
+rb0-233	second	, Table 6a). A second program recomp	structural				
+rb0-234	1	oors and Table 1's USB-C column	structural				
+rb0-235	6.7	eport, Section 6.7).	structural				
+rb0-236	4	## 4. Study 2: deco	structural				
+rb0-237	2	## 4. Study 2: decode energy	structural				
+rb0-238	2	Study 2 targets two re	structural				
+rb0-239	two	tudy 2 targets two reversed-order	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	every sub-pack. The target is two passes, the minimum one; pass 2 reverses the module order within each sub-pack	
+rb0-240	one	nds** (minimum one) across ten ML	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	every sub-pack. The target is two passes, the minimum one; pass 2 reverses the module order within each sub-pack	
+rb0-241	ten	um one) across ten MLX models on	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	**Models.** Table 7 lists ten 4-bit or 8-bit MLX checkpoints. The frozen manifest identified in its caption records	
+rb0-242	2,048	LX models on a 2,048-token prompt a	copy	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	a prompt of exactly 2,048 token ids	
+rb0-243	512	ken prompt and 512 greedy decode	copy	docs/paper/paper1/paper1.md	## Appendix C. Fixed disclosure sentences	- *BYTES per-token label:* "512 decode forward passes, one of which yields no returned token."	
+rb0-244	one	ken each step; one pass returns n	count	docs/paper/paper1/paper1.md	## Appendix C. Fixed disclosure sentences	- *BYTES per-token label:* "512 decode forward passes, one of which yields no returned token."	
+rb0-245	4	on every step: 4-bit Qwen3-8B c	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-246	Qwen3-8B	ry step: 4-bit Qwen3-8B counts **4.597	name				
+rb0-247	4.597	n3-8B counts **4.597 GB** active ag	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-248	4.608	tive against **4.608 GB** loaded (T	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-249	2	loaded (Table 2; $\text{GB} =	structural				
+rb0-250	10^9	; $\text{GB} = 10^9\text{ bytes}$)	copy	docs/paper/paper1/paper1.md	### 7.2 Design	(its SHA-256 is printed in Appendix I.2); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type	
+rb0-251	Qwen3-30B-A3B	every token): Qwen3-30B-A3B selects 8 of 1	name				
+rb0-252	8	0B-A3B selects 8 of 12	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-253	128	B selects 8 of 128 experts, count	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-254	1.938	ts, counting **1.938 GB** active ag	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-255	17.175	tive against **17.175 GB** loaded. D	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-256	three	s, whereas the three MoEs put loade	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-257	8.9	loaded size at 8.9 to 20.7 times	derived				az-092 / az-091; 1 dp nearest
+rb0-258	20.7	size at 8.9 to 20.7 times active b	derived				az-098 / az-097; 1 dp nearest
+rb0-259	2	endix B; Study 2 registration,	structural				
+rb0-260	1	: Appendix B; Study 2 registration, Section 1).	structural				
+rb0-261	three	At each of three energy measure	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	**Boundaries.** BYTES reports energy at three boundaries: the **processor rails** of Part 1, **DC input** (battery-adjusted),	
+rb0-262	2	ainder), Study 2 tests three st	structural				
+rb0-263	three	Study 2 tests three straight-line	count	docs/paper/paper1/paper1.md	## Abstract	compares three predictors of decode energy per forward pass	
+rb0-264	512	decode energy}/512$, J/pass): **a	copy	docs/paper/paper1/paper1.md	## Appendix C. Fixed disclosure sentences	- *BYTES per-token label:* "512 decode forward passes, one of which yields no returned token."	
+rb0-265	512	ion divided by 512, s, from the s	copy	docs/paper/paper1/paper1.md	## Appendix C. Fixed disclosure sentences	- *BYTES per-token label:* "512 decode forward passes, one of which yields no returned token."	
+rb0-266	half	th Student-$t$ half-width $h$ at B	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	boundary-specific bound terms. The statistical half-width uses the Student-t quantile at 1 − 0.05/(2 × 21)	
+rb0-267	1	ferroni level $1 - 0.05/(2 \tim	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	boundary-specific bound terms. The statistical half-width uses the Student-t quantile at 1 − 0.05/(2 × 21)	
+rb0-268	0.05	oni level $1 - 0.05/(2 \times 21)$	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	boundary-specific bound terms. The statistical half-width uses the Student-t quantile at 1 − 0.05/(2 × 21)	
+rb0-269	2	vel $1 - 0.05/(2 \times	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	boundary-specific bound terms. The statistical half-width uses the Student-t quantile at 1 − 0.05/(2 × 21)	
+rb0-270	21	0.05/(2 \times 21)$; to half-dri	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	boundary-specific bound terms. The statistical half-width uses the Student-t quantile at 1 − 0.05/(2 × 21)	
+rb0-271	half	times 21)$; to half-drift scaled f	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	| Drift | ½ A_rails × scale | ½ A_DC × scale | ½ A_rest × scale |	
+rb0-272	three	input, and all three at the remaind	count				enumerated: rail timing; meter edge; battery edge
+rb0-273	Two	the remainder. Two usable rounds	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	**Per model.** With two computed passes, the model's energy E is the mean of the passes' m, with half-width the	
+rb0-274	one	$ and $h + B$, one surviving roun	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	surviving pass, labelled *one pass*, when one pass of a model refuses or its withheld file is missing; a model with	
+rb0-275	15	report, Table 15, Appendix I.3)	structural				
+rb0-276	I.3	e 15, Appendix I.3). Three dense	structural				
+rb0-277	Three	Appendix I.3). Three dense models f	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-278	seven	*fit set** and seven are **held out	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	The seven **held-out** models	
+rb0-279	four	* for testing (four dense, three M	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	are predicted from those lines: four dense (Qwen3-14B	
+rb0-280	three	g (four dense, three MoE) so test e	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-281	20	s, the October 20 draft preceded	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, first draft ("the 20 October draft") | `d1223517f` | committed 2026-10-20 08:04 PDT; branch `docs/2026-10-20-bytes-registration` created on origin w	
+rb0-282	2	preceded Study 2 power; at each	structural				
+rb0-283	three	asurement with three usable fit int	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	with bound terms for each boundary and a systematic bound B. In H1, an ordinary least-squares line per predictor is fitted to the three fit-set points; its envelope at a held-out model is the range of the eight fits through the corners of the fit points' inter	
+rb0-284	25	stered October 25–30 sessions we	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| BYTES, 25 to 30 October 2026 | The scheduled loop program, under its BYTES configuration. | An activation loaded the loop for pass 1 on 2	
+rb0-285	30	red October 25–30 sessions were	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| BYTES, 25 to 30 October 2026 | The scheduled loop program, under its BYTES configuration. | An activation loaded the loop for pass 1 on 25 Octo	
+rb0-286	SHA-256	fingerprinted (SHA-256) and pushed to	name				
+rb0-287	12	on **November 12, 2026** before	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	12 November 2026 the predictions and the stage-1 summaries were committed	
+rb0-288	2026	**November 12, 2026** before relea	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	12 November 2026 the predictions and the stage-1 summaries were committed	
+rb0-289	3	on **December 3** (Appendix B)	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	the stage-2 release record was pushed on 3 December 2026	
+rb0-290	2	fit interval ($2^3 = 8$ triples	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-291	3	t interval ($2^3 = 8$ triples),	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-292	8	terval ($2^3 = 8$ triples), fit	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-293	triples	val ($2^3 = 8$ triples), fit an ordin	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-294	0	s line ($e = c_0 + c_1 x$) to e	structural				
+rb0-295	1	($e = c_0 + c_1 x$) to each tr	structural				
+rb0-296	triple	_1 x$) to each triple, evaluate all	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-297	eight	, evaluate all eight lines at a tes	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	nary least-squares line per predictor is fitted to the three fit-set points; its envelope at a held-out model is the range of the eight fits through the corners of the fit points' intervals, and a hypothesis is consistent for a model when its envelope overlaps	
+rb0-298	0.030	ted energies ($0.030, 0.045, 0.066	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-299	0.045	rgies ($0.030, 0.045, 0.066 \pm 0.0	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-300	0.066	$0.030, 0.045, 0.066 \pm 0.001\text	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-301	0.001	045, 0.066 \pm 0.001\text{ J/pass}$	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-302	four	at the pilot's four-decimal fit ac	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	This synthetic example uses the registration's rounded pilot regressors (b and R to four decimals, decode durations to hundredths of a second), rather than the manifest	
+rb0-303	eight	ve bytes), the eight lines span $[0	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	nary least-squares line per predictor is fitted to the three fit-set points; its envelope at a held-out model is the range of the eight fits through the corners of the fit points' intervals, and a hypothesis is consistent for a model when its envelope overlaps	
+rb0-304	0.036672	t lines span $[0.036672, 0.038672]\tex	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and	
+rb0-305	0.038672	an $[0.036672, 0.038672]\text{ J/pass}	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and	
+rb0-306	1.9378	{ J/pass}$ at $1.9378\text{ GB}$, ov	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	e = 0.016966 + 0.010685·b; a held-out model with b = 1.9378 GB and an invented measured e of 0.038 ± 0.001 J gets	
+rb0-307	0.037	an invented $[0.037, 0.039]\text{	copy	docs/registrations/bytes_pack_v1.md	line 297	diction intervals bytes [0.036672, 0.038672], resident [0.181187, 0.197589] and time [0.050714, 0.052714] J; only bytes overlaps [0.037, 0.039], so the word is `bytes`, and ln(0.038 / 0.037672) = 0.0087. (Computed with `joulewise.bytes_analysis.freeze_lines` a	
+rb0-308	0.039	ented $[0.037, 0.039]\text{ J/pass}	copy	docs/registrations/bytes_pack_v1.md	line 297	intervals bytes [0.036672, 0.038672], resident [0.181187, 0.197589] and time [0.050714, 0.052714] J; only bytes overlaps [0.037, 0.039], so the word is `bytes`, and ln(0.038 / 0.037672) = 0.0087. (Computed with `joulewise.bytes_analysis.freeze_lines` and `h1_	
+rb0-309	0.181187	tart above at $0.181187$ and $0.050714	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and	
+rb0-310	0.050714	0.181187$ and $0.050714\text{ J/pass}$	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	[0.050714, 0.052714] J (time); only bytes overlaps, so the word is `bytes`.	
+rb0-311	2	pass}$ (Figure 2). Comparing a	structural				
+rb0-312	three	erval with its three envelopes give	count	docs/paper/paper1/paper1.md	## Abstract	compares three predictors of decode energy per forward pass	
+rb0-313	one	nvelopes gives one **verdict** (o	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	The **word** per held-out model and boundary is `bytes`, `resident` or `time` when exactly one hypothesis is	
+rb0-314	two	nresolved` for two or three; `nei	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	consistent, `unresolved` when two or more are	
+rb0-315	three	ed` for two or three; `neither` for	count	docs/paper/paper1/paper1.md	## Abstract	compares three predictors of decode energy per forward pass	
+rb0-316	H1	interval; or `H1 requires compl	name				
+rb0-317	H1	e fit cells` (`H1` naming this l	name				
+rb0-318	one	it model lacks one.	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	The **word** per held-out model and boundary is `bytes`, `resident` or `time` when exactly one hypothesis is	
+rb0-319	2	![Figure 2: Synthetic wor	structural				
+rb0-320	2	*Figure 2. Synthetic wor	structural				
+rb0-321	three	red data): (a) three fit intervals	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	to the three fit-set points. Its **prediction interval** at a held-out model is the range of predictions from	
+rb0-322	2	vals generate $2^3 = 8$ ordinar	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-323	3	ls generate $2^3 = 8$ ordinary	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-324	8	enerate $2^3 = 8$ ordinary leas	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-325	1.9378	m at test $b = 1.9378\text{ GB}$ sho	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	e = 0.016966 + 0.010685·b; a held-out model with b = 1.9378 GB and an invented measured e of 0.038 ± 0.001 J gets	
+rb0-326	eight	GB}$ shows the eight lines in four	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	nary least-squares line per predictor is fitted to the three fit-set points; its envelope at a held-out model is the range of the eight fits through the corners of the fit points' intervals, and a hypothesis is consistent for a model when its envelope overlaps	
+rb0-327	four	eight lines in four close pairs, t	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits, one for each combination of the fit points' interval endpoints. Hypothesis x is	
+rb0-328	six	`bytes` (full six-decimal values	count	docs/registrations/bytes_pack_v1.md	line 297	*Worked example (synthetic numbers, not measurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.597	
+rb0-329	3	nge and Figure 3.** Envelopes p	structural				
+rb0-330	two	ertainty only (two coefficients o	count				enumerated: intercept; slope
+rb0-331	three	oefficients on three points leave o	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	for a model when its envelope overlaps the model's measured interval. The envelope carries the fit points' uncertainty only, and three points leave each line one residual degree of freedom. H2 fits mean decode power against effective bandwidth over every mode	
+rb0-332	one	e points leave one residual degre	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	e overlaps the model's measured interval. The envelope carries the fit points' uncertainty only, and three points leave each line one residual degree of freedom. H2 fits mean decode power against effective bandwidth over every model with a point; it is an asso	
+rb0-333	1.232	dels span $b = 1.232$–$4.597\text{	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-1.7B, 4-bit | dense | 1.232 | 0.968 |	
+rb0-334	4.597	n $b = 1.232$–$4.597\text{ GB}$ and	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-335	0.968	GB}$ and $R = 0.968$–$4.608\text{	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-1.7B, 4-bit | dense | 1.232 | 0.968 |	
+rb0-336	4.608	d $R = 0.968$–$4.608\text{ GB}$, pu	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-337	three	$, putting the three MoEs near fit	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-338	1.938	near fit $b$ ($1.938$–$5.281\text{	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-339	5.281	$b$ ($1.938$–$5.281\text{ GB}$) bu	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3.5-122B-A10B, 4-bit | 8 of 256, plus shared experts | 5.281 | 68.691 |	
+rb0-340	17.175	past fit $R$ ($17.175, 44.844, 68.69	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-341	44.844	$R$ ($17.175, 44.844, 68.691\text{	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+rb0-342	68.691	7.175, 44.844, 68.691\text{ GB}$—the	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3.5-122B-A10B, 4-bit | 8 of 256, plus shared experts | 5.281 | 68.691 |	
+rb0-343	two	GB}$—the last two beyond dense 7	count	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+rb0-344	70B	o beyond dense 70B's $39.688\text	name				
+rb0-345	39.688	d dense 70B's $39.688\text{ GB}$). E	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Llama-3.3-70B-Instruct†, 4-bit | dense | 39.852 | 39.688 |	
+rb0-346	four	that column's four dense held-out	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	are predicted from those lines: four dense (Qwen3-14B	
+rb0-347	three	her` means all three envelopes miss	count	../neon-steel/LEAD-REVIEW-r3.md	## A. Science corrections (binding)	- Dense `neither` means all three envelopes missed that model. It is an extrapolation failure	
+rb0-348	3	s where Figure 3's slot label s	structural				
+rb0-349	two	esolved` means two or more envelo	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	consistent, `unresolved` when two or more are, and `neither` when none is. For every model and hypothesis,	
+rb0-350	9	report, Table 9; caveats on $\	structural				
+rb0-351	3	*Figure 3. Measured gros	structural				
+rb0-352	seven	scale) for the seven held-out model	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	The seven **held-out** models	
+rb0-353	two	are filled for two rounds ("2 pas	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	**Per model.** With two computed passes, the model's energy E is the mean of the passes' m, with half-width the	
+rb0-354	2	r two rounds ("2 passes") and h	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	**Per model.** With two computed passes, the model's energy E is the mean of the passes' m, with half-width the	
+rb0-355	one	and hollow for one; prediction ma	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	surviving pass, labelled *one pass*, when one pass of a model refuses or its withheld file is missing; a model with	
+rb0-356	0	. Centres $\le 0$ appear as fil	copy	../neon-steel/LEAD-REVIEW-r3.md	## A. Science corrections (binding)	marked $\le 0$ (with no circle or fill), and an interval that crosses zero is cut with an	
+rb0-357	0	es in the $\le 0$ strip (rows t	copy	../neon-steel/LEAD-REVIEW-r3.md	## A. Science corrections (binding)	marked $\le 0$ (with no circle or fill), and an interval that crosses zero is cut with an	
+rb0-358	zero	rvals reaching zero from above, an	count	../neon-steel/LEAD-REVIEW-r3.md	## A. Science corrections (binding)	- a measured or predicted centre at or below zero prints as a signed number in the strip	
+rb0-359	0	ls wholly $\le 0$ have no log-s	copy	../neon-steel/LEAD-REVIEW-r3.md	## A. Science corrections (binding)	marked $\le 0$ (with no circle or fill), and an interval that crosses zero is cut with an	
+rb0-360	0	means the $\le 0$ strip can be	copy	../neon-steel/LEAD-REVIEW-r5.md	## C. Figure 3 caption (from the cold pass on the compact figure)	panel, so the strip marked "≤ 0" can be empty in this figure.	
+rb0-361	M4	g everywhere): M4 Llama-3.3-70B-	name				
+rb0-362	Llama-3.3-70B-Instruct†	verywhere): M4 Llama-3.3-70B-Instruct†, M5 Qwen3-8B (	name				
+rb0-363	M5	70B-Instruct†, M5 Qwen3-8B (8-bi	name				
+rb0-364	Qwen3-8B	-Instruct†, M5 Qwen3-8B (8-bit), M6 Qw	name				
+rb0-365	8	B (8-bit), M6 Qwen3	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-8B, 8-bit | dense | 8.381 | 8.703 |	
+rb0-366	M6	n3-8B (8-bit), M6 Qwen3-14B, M7	name				
+rb0-367	Qwen3-14B	8B (8-bit), M6 Qwen3-14B, M7 Qwen3-32B,	name				
+rb0-368	M7	M6 Qwen3-14B, M7 Qwen3-32B, M8	name				
+rb0-369	Qwen3-32B	Qwen3-14B, M7 Qwen3-32B, M8 Qwen3-30B-	name				
+rb0-370	M8	M7 Qwen3-32B, M8 Qwen3-30B-A3B,	name				
+rb0-371	Qwen3-30B-A3B	Qwen3-32B, M8 Qwen3-30B-A3B, M9 Qwen3-Next	name				
+rb0-372	M9	Qwen3-30B-A3B, M9 Qwen3-Next-80B	name				
+rb0-373	Qwen3-Next-80B-A3B-Instruct	n3-30B-A3B, M9 Qwen3-Next-80B-A3B-Instruct, M10 Qwen3.5-1	name				
+rb0-374	M10	-A3B-Instruct, M10 Qwen3.5-122B-A	name				
+rb0-375	Qwen3.5-122B-A10B	-Instruct, M10 Qwen3.5-122B-A10B. Below each sl	name				
+rb0-376	2	answers: Table 2; DC-input, rem	structural				
+rb0-377	6	eport, Figures 6b, S1, Table 9.	structural				
+rb0-378	S1	t, Figures 6b, S1, Table 9.*	structural				
+rb0-379	9	6b, S1, Table 9.*	structural				
+rb0-380	2	swer and Table 2.** Fit rows sh	structural				
+rb0-381	three	t). Across the three MoEs in one en	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	resident line is inconsistent on all three with its prediction interval above the measurement each time,	
+rb0-382	one	three MoEs in one energy-measure	count	docs/paper/paper1/paper1-short.md	## 7. Study 2: predicting decode energy across models	Jointly across the three MoE models, each point gets one **MoE answer**—where `active` names energy following bytes actively used per pass and `resident` names energy following size r	
+rb0-383	three	terval for all three; else `residen	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	resident line is inconsistent on all three with its prediction interval above the measurement each time,	
+rb0-384	three	terval for all three; else `mixed`	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	resident line is inconsistent on all three with its prediction interval above the measurement each time,	
+rb0-385	three	ixed` (neither three-model miss hel	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	resident line is inconsistent on all three with its prediction interval above the measurement each time,	
+rb0-386	first	size in memory first means `active`	structural				
+rb0-387	three	-predicted all three (stated beside	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	when the bytes line also underpredicts all three, the registered rule still prints `active`. The envelope	
+rb0-388	Qwen3-1.7B	| Qwen3-1.7B, 4-bit | fit |	name				
+rb0-389	4	| Qwen3-1.7B, 4-bit | fit | de	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-1.7B, 4-bit | dense | 1.232 | 0.968 |	
+rb0-390	1.232	fit | dense | 1.232 | 0.968 | — |	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-1.7B, 4-bit | dense | 1.232 | 0.968 |	
+rb0-391	0.968	ense | 1.232 | 0.968 | — | — | — |	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-1.7B, 4-bit | dense | 1.232 | 0.968 |	
+rb0-392	Qwen3-4B	| Qwen3-4B, 4-bit | fit |	name				
+rb0-393	4	B, 4-bit | fit | dense | 2.60	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-4B, 4-bit | dense | 2.603 | 2.263 |	
+rb0-394	2.603	fit | dense | 2.603 | 2.263 | — |	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-4B, 4-bit | dense | 2.603 | 2.263 |	
+rb0-395	2.263	ense | 2.603 | 2.263 | — | — | — |	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-4B, 4-bit | dense | 2.603 | 2.263 |	
+rb0-396	Qwen3-8B	| Qwen3-8B, 4-bit | fit |	name				
+rb0-397	4	| Qwen3-8B, 4-bit | fit | de	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-398	4.597	fit | dense | 4.597 | 4.608 | — |	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-399	4.608	ense | 4.597 | 4.608 | — | — | — |	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| fit | Qwen3-8B, 4-bit | dense | 4.597 | 4.608 |	
+rb0-400	Qwen3-14B	| Qwen3-14B, 4-bit | held	name				
+rb0-401	4	B, 4-bit | held out | dense | 8.2	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-14B, 4-bit | dense | 8.248 | 8.308 |	
+rb0-402	8.248	out | dense | 8.248 | 8.308 | {{CO	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-14B, 4-bit | dense | 8.248 | 8.308 |	
+rb0-403	8.308	ense | 8.248 | 8.308 | {{COPY: CT[Q	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-14B, 4-bit | dense | 8.248 | 8.308 |	
+rb0-404	Qwen3-32B	| Qwen3-32B, 4-bit | held	name				
+rb0-405	4	| Qwen3-32B, 4-bit | held out	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-32B, 4-bit | dense | 18.596 | 18.430 |	
+rb0-406	18.596	out | dense | 18.596 | 18.430 | {{C	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-32B, 4-bit | dense | 18.596 | 18.430 |	
+rb0-407	18.430	nse | 18.596 | 18.430 | {{COPY: CT[Q	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-32B, 4-bit | dense | 18.596 | 18.430 |	
+rb0-408	Llama-3.3-70B-Instruct†	| Llama-3.3-70B-Instruct†, 4-bit | held	name				
+rb0-409	4	70B-Instruct†, 4-bit | held out	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Llama-3.3-70B-Instruct†, 4-bit | dense | 39.852 | 39.688 |	
+rb0-410	39.852	out | dense | 39.852 | 39.688 | {{C	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Llama-3.3-70B-Instruct†, 4-bit | dense | 39.852 | 39.688 |	
+rb0-411	39.688	nse | 39.852 | 39.688 | {{COPY: CT[L	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Llama-3.3-70B-Instruct†, 4-bit | dense | 39.852 | 39.688 |	
+rb0-412	Qwen3-8B	| Qwen3-8B, 8-bit | held	name				
+rb0-413	8	B, 8-bit | held out	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-8B, 8-bit | dense | 8.381 | 8.703 |	
+rb0-414	8.381	out | dense | 8.381 | 8.703 | {{CO	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-8B, 8-bit | dense | 8.381 | 8.703 |	
+rb0-415	8.703	ense | 8.381 | 8.703 | {{COPY: CT[Q	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-8B, 8-bit | dense | 8.381 | 8.703 |	
+rb0-416	Qwen3-30B-A3B	| Qwen3-30B-A3B, 4-bit | held	name				
+rb0-417	4	Qwen3-30B-A3B, 4-bit | held out	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-418	8	t | held out | 8 of 12	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-419	128	eld out | 8 of 128 | 1.938 | 17.1	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-420	1.938	t | 8 of 128 | 1.938 | 17.175 | {{C	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-421	17.175	128 | 1.938 | 17.175 | {{COPY: CT[Q	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+rb0-422	Qwen3-Next-80B-A3B-Instruct	| Qwen3-Next-80B-A3B-Instruct, 4-bit | held	name				
+rb0-423	4	-A3B-Instruct, 4-bit | held out	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+rb0-424	10	t | held out | 10 of 512, plus s	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+rb0-425	512	ld out | 10 of 512, plus shared e	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+rb0-426	2.166	ared experts | 2.166 | 44.844 | {{C	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+rb0-427	44.844	erts | 2.166 | 44.844 | {{COPY: CT[Q	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+rb0-428	Qwen3.5-122B-A10B	| Qwen3.5-122B-A10B, 4-bit | held	name				
+rb0-429	4	3.5-122B-A10B, 4-bit | held out	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3.5-122B-A10B, 4-bit | 8 of 256, plus shared experts | 5.281 | 68.691 |	
+rb0-430	8	t | held out | 8 of 256, plus s	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3.5-122B-A10B, 4-bit | 8 of 256, plus shared experts | 5.281 | 68.691 |	
+rb0-431	256	eld out | 8 of 256, plus shared e	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3.5-122B-A10B, 4-bit | 8 of 256, plus shared experts | 5.281 | 68.691 |	
+rb0-432	5.281	ared experts | 5.281 | 68.691 | {{C	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3.5-122B-A10B, 4-bit | 8 of 256, plus shared experts | 5.281 | 68.691 |	
+rb0-433	68.691	erts | 5.281 | 68.691 | {{COPY: CT[Q	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, MoE | Qwen3.5-122B-A10B, 4-bit | 8 of 256, plus shared experts | 5.281 | 68.691 |	
+rb0-434	2	*Table 2. Study	structural				
+rb0-435	2	. Study 2 roster ($b, R$	structural				
+rb0-436	10^9	$b, R$ in GB, $10^9$ bytes), verdi	copy	docs/paper/paper1/paper1.md	### 7.2 Design	(its SHA-256 is printed in Appendix I.2); 1 GB = 10⁹ bytes. Layers of recurrent or state-space type	
+rb0-437	27	ers. † October 27 timing-only re	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| 27 Oct 2026 | BY-BLIND-1, first read: thermal timing | BYTES registration §11 item 2: clock times kept out of analysis exports, no	
+rb0-438	2	ortening round 2's thermal excl	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	es (RUN_STATE item 85) | Membership: pass 1 excludes a run for thermal pressure anywhere in its member span (the full hull); pass 2 only from the member's start to its request's end, with the full-hull line printed beside. A point pooling both passes averages	
+rb0-439	28	indow; October 28 timing-only re	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| 28 Oct 2026 | BY-BLIND-1, second read: per-request timing | As the first read | Llama-3.3-70B, pass-1 session | Each science reque	
+rb0-440	Llama-3.3-70B-Instruct†	energy read); Llama-3.3-70B-Instruct† stays in the a	name				
+rb0-441	8.3	eport, Section 8.3, Appendices I.	structural				
+rb0-442	I.2	.3, Appendices I.2, I.5).*	structural				
+rb0-443	I.5	ppendices I.2, I.5).*	structural				
+rb0-444	2	models (Table 2, Figure 3). {{	structural				
+rb0-445	3	able 2, Figure 3). {{COPY: S7-H	structural				
+rb0-446	0.05	ation stated a 0.05 study-wide bou	copy	docs/paper/paper1/paper1.md	### 7.3 Analysis	*familywise** (the chance of any false statement in the family at most 0.05) by **Bonferroni** (each of the k statements at level 0.05 / k) within the pack, as DIFFICULTY does (R5).”	
+rb0-447	0.05	code allocates 0.05 to each of six	copy	docs/paper/paper1/paper1.md	### 7.3 Analysis	separate family at 0.05. On the primary selection and gross basis there are six, and the union bound across them is 0.30, not the 0.05 that the registered sentence states. This paper claims no pack-wide familywise guarantee across H1, H2 and boundaries; Table	
+rb0-448	six	.05 to each of six test families	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	ecks and each boundary's H2 intervals are therefore a separate family at 0.05. On the primary selection and gross basis there are six, and the union bound across them is 0.30, not the 0.05 that the registered sentence states. This paper claims no pack-wide fam	
+rb0-449	two	test families (two per energy mea	count				enumerated: consistency checks; primary H2 intervals
+rb0-450	0.30	ion-dependent) 0.30 union bound, w	copy	docs/paper/paper1/paper1.md	### 7.3 Analysis	e therefore a separate family at 0.05. On the primary selection and gross basis there are six, and the union bound across them is 0.30, not the 0.05 that the registered sentence states. This paper claims no pack-wide familywise guarantee across H1, H2 and boun	
+rb0-451	15	report, Table 15, Section 7.5).	structural				
+rb0-452	7.5	le 15, Section 7.5). Because line	structural				
+rb0-453	three	lines rest on three dense models a	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-454	three	models and the three MoEs are relat	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	and three MoE (Qwen3-30B-A3B,	
+rb0-455	5	## 5. Limitations a	structural				
+rb0-456	9	eport, Section 9, Appendix K).	structural				
+rb0-457	First	, Appendix K). First, Study 1's pha	structural				
+rb0-458	1	. First, Study 1's phase split	structural				
+rb0-459	Second	pendent check. Second, whether GPU c	structural				
+rb0-460	Third	(Appendix B). Third, Study 1 contr	structural				
+rb0-461	1	. Third, Study 1 contrasts stoo	structural				
+rb0-462	14.4	ontrasts stood 14.4 and 11.5 times	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Contrast over its floor gate | d̄ ÷ the larger floor gate of its two sides, Tables 5 and 3 | 14.4 (decode), 11.5 (prefill) | 14.4 and 11.5 times |	
+rb0-463	11.5	stood 14.4 and 11.5 times floors,	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Contrast over its floor gate | d̄ ÷ the larger floor gate of its two sides, Tables 5 and 3 | 14.4 (decode), 11.5 (prefill) | 14.4 and 11.5 times |	
+rb0-464	Fourth	, Appendix L). Fourth, data come fro	structural				
+rb0-465	one	data come from one laptop, MLX st	count	docs/paper/paper1/paper1.md	## Abstract	A laptop's built-in power sensors report an average about every tenth of a second, so the boundary between two phases of a language-model request falls inside a record. We ask what such sensors can attribute to a request, in two pre-registered, blinded studies on one Apple M3 Max laptop.	
+rb0-466	2	rce, and Study 2 pools runs und	structural				
+rb0-467	two	ols runs under two thermal exclus	count	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	r's start to its request's end, with the full-hull line printed beside. A point pooling both passes averages cells selected under two windows; the matched-window lines are pass 2 under the full hull and, labelled post hoc, Llama-3.3-70B's pass-1 session under	
+rb0-468	I.2	port, Appendix I.2). Fifth, nine	structural				
+rb0-469	Fifth	Appendix I.2). Fifth, nine rules an	structural				
+rb0-470	nine	x I.2). Fifth, nine rules and code	count	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	printed result.** There are nine. Grouped by what they can touch:	
+rb0-471	21	ndix I.2). Fifth, nine rules and code repairs settled between October 21 and the October 25 seal can affect printed results (none naming a hyp	copy	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-	
+rb0-472	25	settled between October 21 and the October 25 seal can affect printed results (none namin	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration sealed (pass 1) | `6731d5249` | 2026-10-25 01:25 PDT | commit |	
+rb0-473	one	ferently); the one rule designed	count	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	The true and useful statement for the body: the one change designed directly on unmasked	
+rb0-474	21	on the October 21 check's unmask	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	4. The battery term and its allowance were ruled on 21 October from the first check session's data, unblinded,	
+rb0-475	2	ot enter Table 2's rails column	structural				
+rb0-476	8	st hoc battery/8-bit recomputat	copy	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	MoE answers under the October 20 definitions (DC input from the meter alone; the 8-bit model	
+rb0-477	Sixth	: Appendix B). Sixth, sensors are u	structural				
+rb0-478	one	.** Under one human setting	count	docs/paper/paper1/paper1.md	## 8. Research automation: controls, and where they failed	This study was designed, implemented, collected, reviewed and drafted by AI agents working under one human researcher, who set the research direction, the methodological requirements and the process policy. Some controls were mechanical: digests fixed what a session read, a census of agent processes stopped or paused collection, the BYTES lines were committed under a timing kept by a third party, and two computations were compared under bars fixed blind. Others were rules that agents followed, custody on the analysis laptop among them. Appendix J gives how the work was organised, the integrity controls and every documented failure in full.	
+rb0-479	8.3	B; full report, Section 8.3, Appendix J.3).	structural				
+rb0-480	J.3	endix B; full report, Section 8.3, Appendix J.3).	structural				
+rb0-481	6	## 6. Conclusion	structural				
+rb0-482	one	ry sessions on one M3 Max laptop	count	docs/paper/paper1/paper1.md	## Abstract	A laptop's built-in power sensors report an average about every tenth of a second, so the boundary between two phases of a language-model request falls inside a record. We ask what such sensors can attribute to a request, in two pre-registered, blinded studies on one Apple M3 Max laptop.	
+rb0-483	M3 Max	essions on one M3 Max laptop for two	name				
+rb0-484	two	Max laptop for two models, proces	count	docs/paper/paper1/paper1.md	### 3.4 Whole-machine cross-check	S1 gives the rails' share ρ of the energy a request added above its idle baseline at the DC input plus the battery term. For the two measured models its median was 0.36 to 0.38. No member run fell outside the registered hard plausibility band, every within-mo	
+rb0-485	36	accounted for 36% to 38% (four	derived				af-194 * 100; 0 dp nearest
+rb0-486	38	ted for 36% to 38% (four session	derived				af-195 * 100; 0 dp nearest
+rb0-487	four	or 36% to 38% (four session-by-mod	count				enumerated: 1.7B floor; 8B floor; 1.7B contrast; 8B contrast
+rb0-488	0.34	hase shares of 0.34 in decode and	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | decode | 51.21 | 149.65 | 0.34 | pending | pending | pending | pending |	
+rb0-489	0.45	in decode and 0.45 in prefill—lea	copy	docs/paper/paper1/paper1.md	Table 18.	| Qwen3-1.7B | prefill (2,048) | 26.25 | 57.85 | 0.45 | pending | pending | — | pending |	
+rb0-490	1	s alone. Study 1's timing-and-d	structural				
+rb0-491	8B-versus-1.7B	resolved both 8B-versus-1.7B phase contrast	name				
+rb0-492	four	floors across four contrast sessi	count	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	146.63 to 147.38 J and 101.67 to 102.05 J, the four sessions' decode and prefill contrasts	
+rb0-493	2	eld). In Study 2, Table	structural				
+rb0-494	2	, Table 2 and Figure 3 c	structural				
+rb0-495	3	e 2 and Figure 3 compare predic	structural				
+rb0-496	seven	asurements for seven held-out model	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	The seven **held-out** models	
+rb0-497	1	1. A. Benazir an	structural				
+rb0-498	9	con." *POMACS* 9(3), 2025, pp.	copy	docs/paper/paper1/paper1.md	## References	10. A. Benazir and F. X. Lin. "Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. DOI:10.1145/3771563.	
+rb0-499	3	n." *POMACS* 9(3), 2025, pp. 1–	copy	docs/paper/paper1/paper1.md	## References	10. A. Benazir and F. X. Lin. "Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. DOI:10.1145/3771563.	
+rb0-500	2025	*POMACS* 9(3), 2025, pp. 1–26. [DO	structural				
+rb0-501	1	(3), 2025, pp. 1–26. [DOI:	copy	docs/paper/paper1/paper1.md	## References	r and F. X. Lin. "Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. DOI:10.1145/3771563.	
+rb0-502	26	), 2025, pp. 1–26. [DOI:10.1145/	copy	docs/paper/paper1/paper1.md	## References	and F. X. Lin. "Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. DOI:10.1145/3771563.	
+rb0-503	10.1145	pp. 1–26. [DOI:10.1145/3771563](https	copy	docs/paper/paper1/paper1.md	## References	. Lin. "Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. DOI:10.1145/3771563.	
+rb0-504	3771563	. [DOI:10.1145/3771563](https://doi.o	copy	docs/paper/paper1/paper1.md	## References	Benchmarking and Characterization of Large Language Model Inference on Apple Silicon." *POMACS* 9(3), 2025, pp. 1–26. DOI:10.1145/3771563.	
+rb0-505	2	2. J. Saad-Falco	structural				
+rb0-506	2511.07885	cal AI." arXiv:2511.07885, 2025.	copy	docs/paper/paper1/paper1.md	## References	14. J. Saad-Falcon, A. Narayan, et al. "Intelligence per Watt: Measuring Intelligence Efficiency of Local AI." arXiv:2511.07885, 2025.	
+rb0-507	2025	iv:2511.07885, 2025.	structural				
+rb0-508	3	3. B. A. Nosek,	structural				
+rb0-509	115	ution." *PNAS* 115(11), 2018, pp.	copy	docs/paper/paper1/paper1.md	## References	25. B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. "The Preregistration Revolution." *PNAS* 115(11), 2018, pp. 2600–2606. DOI:10.1073/pnas.1708274114.	
+rb0-510	11	5(11), 2018, pp. 26	copy	docs/paper/paper1/paper1.md	## References	25. B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. "The Preregistration Revolution." *PNAS* 115(11), 2018, pp. 2600–2606. DOI:10.1073/pnas.1708274114.	
+rb0-511	2018	PNAS* 115(11), 2018, pp. 2600–2606	structural				
+rb0-512	2600	11), 2018, pp. 2600–2606. [DOI:10.	structural				
+rb0-513	2606	2018, pp. 2600–2606. [DOI:10.1073/	structural				
+rb0-514	10.1073	600–2606. [DOI:10.1073/pnas.170827411	copy	docs/paper/paper1/paper1.md	## References	osek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor. "The Preregistration Revolution." *PNAS* 115(11), 2018, pp. 2600–2606. DOI:10.1073/pnas.1708274114.	
+rb0-515	.1708274114	OI:10.1073/pnas.1708274114](https://doi.o	copy	docs/paper/paper1/paper1.md	## References	Ebersole, A. C. DeHaven, and D. T. Mellor. "The Preregistration Revolution." *PNAS* 115(11), 2018, pp. 2600–2606. DOI:10.1073/pnas.1708274114.	
+rb0-516	4	4. J. R. Klein a	structural				
+rb0-517	55	ticle Science* 55, 2005, pp. 141	copy	docs/paper/paper1/paper1.md	## References	22. J. R. Klein and A. Roodman. "Blind Analysis in Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.	
+rb0-518	2005	e Science* 55, 2005, pp. 141–163.	structural				
+rb0-519	141	55, 2005, pp. 141–163. [DOI:10.1	copy	docs/paper/paper1/paper1.md	## References	n and A. Roodman. "Blind Analysis in Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.	
+rb0-520	163	2005, pp. 141–163. [DOI:10.1146/	copy	docs/paper/paper1/paper1.md	## References	d A. Roodman. "Blind Analysis in Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.	
+rb0-521	10.1146	141–163. [DOI:10.1146/annurev.nucl.5	copy	docs/paper/paper1/paper1.md	## References	man. "Blind Analysis in Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.	
+rb0-522	.55	46/annurev.nucl.55.090704.151521]	copy	docs/paper/paper1/paper1.md	## References	in Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.	
+rb0-523	.090704	annurev.nucl.55.090704.151521](https:	copy	docs/paper/paper1/paper1.md	## References	Nuclear and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.	
+rb0-524	.151521	.nucl.55.090704.151521](https://doi.o	copy	docs/paper/paper1/paper1.md	## References	r and Particle Physics." *Annual Review of Nuclear and Particle Science* 55, 2005, pp. 141–163. DOI:10.1146/annurev.nucl.55.090704.151521.	
+rb0-525	5	5. K. N. Khan, M	structural				
+rb0-526	3	*ACM TOMPECS* 3(2), 2018, Arti	copy	docs/paper/paper1/paper1.md	## References	M. Hirki, T. Niemi, J. K. Nurminen, and Z. Ou. "RAPL in Action: Experiences in Using RAPL for Power Measurements." *ACM TOMPECS* 3(2), 2018, Article 9. DOI:10.1145/3177754.	
+rb0-527	2	ACM TOMPECS* 3(2),	copy	docs/paper/paper1/paper1.md	## References	. Hirki, T. Niemi, J. K. Nurminen, and Z. Ou. "RAPL in Action: Experiences in Using RAPL for Power Measurements." *ACM TOMPECS* 3(2), 2018, Article 9. DOI:10.1145/3177754.	
+rb0-528	2018	TOMPECS* 3(2), 2018, Article 9. [D	structural				
+rb0-529	9	2018, Article 9. [DOI:10.1145/	copy	docs/paper/paper1/paper1.md	## References	J. K. Nurminen, and Z. Ou. "RAPL in Action: Experiences in Using RAPL for Power Measurements." *ACM TOMPECS* 3(2), 2018, Article 9. DOI:10.1145/3177754.	
+rb0-530	10.1145	rticle 9. [DOI:10.1145/3177754](https	copy	docs/paper/paper1/paper1.md	## References	Nurminen, and Z. Ou. "RAPL in Action: Experiences in Using RAPL for Power Measurements." *ACM TOMPECS* 3(2), 2018, Article 9. DOI:10.1145/3177754.	
+rb0-531	3177754	. [DOI:10.1145/3177754](https://doi.o	copy	docs/paper/paper1/paper1.md	## References	, and Z. Ou. "RAPL in Action: Experiences in Using RAPL for Power Measurements." *ACM TOMPECS* 3(2), 2018, Article 9. DOI:10.1145/3177754.	
+rb0-532	6	6. M. Jay, V. Os	structural				
+rb0-533	2023	E/ACM CCGrid*, 2023, pp. 106–118.	structural				
+rb0-534	106	id*, 2023, pp. 106–118. [DOI:10.1	copy	docs/paper/paper1/paper1.md	## References	e, and B. Fichel. "An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU." *IEEE/ACM CCGrid*, 2023, pp. 106–118. DOI:10.1109/CCGrid57682.2023.00020.	
+rb0-535	118	2023, pp. 106–118. [DOI:10.1109/	copy	docs/paper/paper1/paper1.md	## References	nd B. Fichel. "An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU." *IEEE/ACM CCGrid*, 2023, pp. 106–118. DOI:10.1109/CCGrid57682.2023.00020.	
+rb0-536	10.1109	106–118. [DOI:10.1109/CCGrid57682.20	copy	docs/paper/paper1/paper1.md	## References	hel. "An Experimental Comparison of Software-Based Power Meters: Focus on CPU and GPU." *IEEE/ACM CCGrid*, 2023, pp. 106–118. DOI:10.1109/CCGrid57682.2023.00020.	
+rb0-537	57682.2023.00020	:10.1109/CCGrid57682.2023.00020](https://doi.o	copy	docs/paper/paper1/paper1.md	## References	imental Comparison of Software-Based Power Meters: Focus on CPU and GPU." *IEEE/ACM CCGrid*, 2023, pp. 106–118. DOI:10.1109/CCGrid57682.2023.00020.	
+rb0-538	7	7. B. Ma, A. Afz	structural				
+rb0-539	2605.11999	ctures." arXiv:2605.11999, 2026.	copy	docs/paper/paper1/paper1.md	## References	llein. "The Illusion of Power Capping in LLM Decode: A Phase-Aware Energy Characterisation Across Attention Architectures." arXiv:2605.11999, 2026.	
+rb0-540	2026	iv:2605.11999, 2026.	structural				
+rb0-541	8	8. C. Niu, W. Zh	structural				
+rb0-542	40	rence." *AAAI* 40(38), 2026, pp.	copy	docs/paper/paper1/paper1.md	## References	ng, J. Li, Y. Zhao, T. Wang, X. Wang, and Y. Chen. "TokenPowerBench: Benchmarking the Power Consumption of LLM Inference." *AAAI* 40(38), 2026, pp. 32582–32590. arXiv:2512.03024.	
+rb0-543	38	ce." *AAAI* 40(38), 2026, pp. 32	copy	docs/paper/paper1/paper1.md	## References	J. Li, Y. Zhao, T. Wang, X. Wang, and Y. Chen. "TokenPowerBench: Benchmarking the Power Consumption of LLM Inference." *AAAI* 40(38), 2026, pp. 32582–32590. arXiv:2512.03024.	
+rb0-544	2026	*AAAI* 40(38), 2026, pp. 32582–325	structural				
+rb0-545	32582	38), 2026, pp. 32582–32590. arXiv:2	copy	docs/paper/paper1/paper1.md	## References	, T. Wang, X. Wang, and Y. Chen. "TokenPowerBench: Benchmarking the Power Consumption of LLM Inference." *AAAI* 40(38), 2026, pp. 32582–32590. arXiv:2512.03024.	
+rb0-546	32590	026, pp. 32582–32590. arXiv:2512.03	copy	docs/paper/paper1/paper1.md	## References	ang, X. Wang, and Y. Chen. "TokenPowerBench: Benchmarking the Power Consumption of LLM Inference." *AAAI* 40(38), 2026, pp. 32582–32590. arXiv:2512.03024.	
+rb0-547	2512.03024	2–32590. arXiv:2512.03024.	copy	docs/paper/paper1/paper1.md	## References	and Y. Chen. "TokenPowerBench: Benchmarking the Power Consumption of LLM Inference." *AAAI* 40(38), 2026, pp. 32582–32590. arXiv:2512.03024.	
+rb0-548	9	9. S. Williams,	structural				
+rb0-549	52	ns of the ACM* 52(4), 2009, pp.	copy	docs/paper/paper1/paper1.md	## References	an, and D. Patterson. "Roofline: An Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. DOI:10.1145/1498765.1498785.	
+rb0-550	4	of the ACM* 52(4), 2009, pp. 65	copy	docs/paper/paper1/paper1.md	## References	and D. Patterson. "Roofline: An Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. DOI:10.1145/1498765.1498785.	
+rb0-551	2009	he ACM* 52(4), 2009, pp. 65–76. [D	structural				
+rb0-552	65	(4), 2009, pp. 65–76. [DOI:10.11	copy	docs/paper/paper1/paper1.md	## References	son. "Roofline: An Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. DOI:10.1145/1498765.1498785.	
+rb0-553	76	, 2009, pp. 65–76. [DOI:10.1145/	copy	docs/paper/paper1/paper1.md	## References	. "Roofline: An Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. DOI:10.1145/1498765.1498785.	
+rb0-554	10.1145	p. 65–76. [DOI:10.1145/1498765.149878	copy	docs/paper/paper1/paper1.md	## References	ine: An Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. DOI:10.1145/1498765.1498785.	
+rb0-555	1498765.1498785	. [DOI:10.1145/1498765.1498785](https://doi.o	copy	docs/paper/paper1/paper1.md	## References	Insightful Visual Performance Model for Multicore Architectures." *Communications of the ACM* 52(4), 2009, pp. 65–76. DOI:10.1145/1498765.1498785.	
+rb0-556	10	10. R. Pope et al	structural				
+rb0-557	5	stems (MLSys)* 5, 2023, pp. 606	copy	docs/paper/paper1/paper1.md	## References	24. R. Pope et al. "Efficiently Scaling Transformer Inference." *Proceedings of Machine Learning and Systems (MLSys)* 5, 2023, pp. 606–624. arXiv:2211.05102.	
+rb0-558	2023	ms (MLSys)* 5, 2023, pp. 606–624.	structural				
+rb0-559	606	* 5, 2023, pp. 606–624. arXiv:221	copy	docs/paper/paper1/paper1.md	## References	4. R. Pope et al. "Efficiently Scaling Transformer Inference." *Proceedings of Machine Learning and Systems (MLSys)* 5, 2023, pp. 606–624. arXiv:2211.05102.	
+rb0-560	624	2023, pp. 606–624. arXiv:2211.05	copy	docs/paper/paper1/paper1.md	## References	. Pope et al. "Efficiently Scaling Transformer Inference." *Proceedings of Machine Learning and Systems (MLSys)* 5, 2023, pp. 606–624. arXiv:2211.05102.	
+rb0-561	2211.05102	606–624. arXiv:2211.05102.	copy	docs/paper/paper1/paper1.md	## References	l. "Efficiently Scaling Transformer Inference." *Proceedings of Machine Learning and Systems (MLSys)* 5, 2023, pp. 606–624. arXiv:2211.05102.	
+rb0-562	11	11. J.-W. Chung e	structural				
+rb0-563	2025	hmarks Track*, 2025. arXiv:2505.06	structural				
+rb0-564	2505.06371	*, 2025. arXiv:2505.06371.	copy	docs/paper/paper1/paper1.md	## References	Benchmark: Toward Automated Inference Energy Measurement and Optimization." *NeurIPS Datasets and Benchmarks Track*, 2025. arXiv:2505.06371.	
+rb0-565	1	endix A. Study 1 cell budget, f	structural				
+rb0-566	2	cks, and Study 2 synthetic exam	structural				
+rb0-567	1	rule.** Study 1 uses one 42-to	structural				
+rb0-568	one	* Study 1 uses one 42-token decod	count	docs/paper/paper1/paper1.md	### 1.4 What this paper does not claim	falls within a record or at a phase edge (Appendix C, Phase attribution). The decode workload uses one fixed prompt, and the prefill workload	
+rb0-569	42	udy 1 uses one 42-token decode p	copy	docs/paper/paper1/paper1.md	### 5.1 Models, workloads and stack	is one fixed 42-token prompt, with greedy generation forced	
+rb0-570	512	decode prompt (512 returned token	copy	docs/paper/paper1/paper1.md	### 6.2 Reported phase energies	interval. Decode per-token values divide by the 512 runtime-observed output tokens, 511 of them generated in the	
+rb0-571	511	turned tokens, 511 generated in d	copy	docs/paper/paper1/paper1.md	### 6.2 Reported phase energies	interval. Decode per-token values divide by the 512 runtime-observed output tokens, 511 of them generated in the	
+rb0-572	one	nreported) and one 2,048-token pr	count	docs/paper/paper1/paper1.md	### 1.4 What this paper does not claim	falls within a record or at a phase edge (Appendix C, Phase attribution). The decode workload uses one fixed prompt, and the prefill workload	
+rb0-573	2,048	orted) and one 2,048-token prefill	copy	docs/paper/paper1/paper1.md	### 5.1 Models, workloads and stack	one fixed prompt of exactly 2,048 tokens	
+rb0-574	3	quire at least 3 overlapping re	copy	docs/paper/paper1/paper1.md	### 4.2 Where the edges are: calibration, clock mapping and the timing bound (rationale and examples in Appendix D.2)	| Minimum record support | At least three records with positive overlap | Refuses the phase | Section 4.1 |	
+rb0-575	D.1	port, Appendix D.1). Clock calibr	structural				
+rb0-576	59	libration uses 59 GPU pulses per	copy	docs/paper/paper1/paper1.md	### F.7 Where the edges are, and Table 13 in full (Section 4.2)	the last, a **calibration capture** drives the GPU through 59 commanded one-second matrix-multiplication pulses	
+rb0-577	1	lock. In Table 1's gross USB-C	structural				
+rb0-578	6.79	tivity spanned 6.79 to 12.18 J (fu	copy	docs/paper/paper1/paper1.md	Table 18.	es from the meter alone, with no battery term and no idle subtraction. The edge-shift sensitivity of the whole-machine values was 6.79 to 12.18 J per cell (Table 6's caption). The rails' share is the Table 2 energy divided by the whole-machine energy (derived	
+rb0-579	12.18	panned 6.79 to 12.18 J (full report	copy	docs/paper/paper1/paper1.md	Table 18.	the meter alone, with no battery term and no idle subtraction. The edge-shift sensitivity of the whole-machine values was 6.79 to 12.18 J per cell (Table 6's caption). The rails' share is the Table 2 energy divided by the whole-machine energy (derived from Tab	
+rb0-580	18	report, Table 18). Display roun	structural				
+rb0-581	2	report, Tables 2 and S5, the ha	structural				
+rb0-582	S5	, Tables 2 and S5, the half-drif	structural				
+rb0-583	half	2 and S5, the half-drift componen	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-584	6	report, Table 6, and the synth	structural				
+rb0-585	1	**Study 1 cell budget.**	structural				
+rb0-586	1	.** Each Study 1 floor session	structural				
+rb0-587	10	ssion executes 10 single **repea	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	10 **absolute repeats** (single runs) and 10 **null quads**	
+rb0-588	10	ts** ($r$) and 10 **null quads**	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	10 **absolute repeats** (single runs) and 10 **null quads**	
+rb0-589	four	quads** ($q$, four identical runs	count	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	A **quad** is four consecutive runs in the order A,	
+rb0-590	1	l runs ordered 1–2–2–	structural				
+rb0-591	2	runs ordered 1–2–	structural				
+rb0-592	2	–2–1; side-	structural				
+rb0-593	1	–2–2–1; side-2 runs 2	structural				
+rb0-594	2	–1; side-2 runs	structural				
+rb0-595	2	runs 2 and 3 minus si	structural				
+rb0-596	3	e-2 runs 2 and 3 minus side-1 r	structural				
+rb0-597	1	d 3 minus side-1 runs	structural				
+rb0-598	1	runs 1 and 4 reflect	structural				
+rb0-599	4	e-1 runs 1 and 4 reflect only m	structural				
+rb0-600	5	iring at least 5 **kept units**	copy	docs/paper/paper1/paper1.md	## Appendix C. Fixed disclosure sentences	tionality*: "These numbers are conditional on a window that passed the registered physical-hazard checks at arm and kept at least 5 of 10 units per stratum after the registered exclusions; the kept units of each cell are printed beside it."	
+rb0-601	10	ry kept units: 10/8 for 1.7B dec	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 1.7B decode | 10 | 8 | quad (MEMBER_VALIDITY, PHYSICS_IN_SPAN; positions 26–29); quad (MEMBER_VALIDITY, PHYSICS_IN_SPAN; positions 38–41) |	
+rb0-602	8	kept units: 10/8 for 1.7B decod	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 1.7B decode | 10 | 8 | quad (MEMBER_VALIDITY, PHYSICS_IN_SPAN; positions 26–29); quad (MEMBER_VALIDITY, PHYSICS_IN_SPAN; positions 38–41) |	
+rb0-603	1.7B	nits: 10/8 for 1.7B decode, 9/8 fo	name				
+rb0-604	9	r 1.7B decode, 9/8 for 1.7B pre	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 1.7B prefill (2,048) | 9 | 8 | repeat (PHYSICS_IN_SPAN; position 57); quad (PHYSICS_IN_SPAN; positions 84–87); quad (PHYSICS_IN_SPAN; positions 96–99) |	
+rb0-605	8	1.7B decode, 9/8 for 1.7B prefi	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 1.7B prefill (2,048) | 9 | 8 | repeat (PHYSICS_IN_SPAN; position 57); quad (PHYSICS_IN_SPAN; positions 84–87); quad (PHYSICS_IN_SPAN; positions 96–99) |	
+rb0-606	1.7B	ecode, 9/8 for 1.7B prefill, 7/7 f	name				
+rb0-607	7	B prefill, 7/	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 8B decode | 7 | 7 | repeat (PHYSICS_IN_SPAN; position 2); repeat (PHYSICS_IN_SPAN; position 5); repeat (PHYSICS_IN_SPAN; position 9); quad (MEMBER_VALIDITY, PHYSICS_IN_SPAN; positions 10–13); quad (MEMBER_VALIDITY; positions 22–25); quad (PHYSICS_IN_SPAN; positions 46–49) |	
+rb0-608	7	/7 for 8B decode,	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 8B decode | 7 | 7 | repeat (PHYSICS_IN_SPAN; position 2); repeat (PHYSICS_IN_SPAN; position 5); repeat (PHYSICS_IN_SPAN; position 9); quad (MEMBER_VALIDITY, PHYSICS_IN_SPAN; positions 10–13); quad (MEMBER_VALIDITY; positions 22–25); quad (PHYSICS_IN_SPAN; positions 46–49) |	
+rb0-609	8B	efill, 7/7 for 8B decode, 9/6 fo	name				
+rb0-610	9	for 8B decode, 9/6 for 8B prefi	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 8B prefill (2,048) | 9 | 6 | repeat (MEMBER_VALIDITY, PHYSICS_IN_SPAN; position 50); quad (PHYSICS_IN_SPAN; positions 68–71); quad (PHYSICS_IN_SPAN; positions 84–87); quad (PHYSICS_IN_SPAN; positions 88–91); quad (PHYSICS_IN_SPAN; positions 92–95) |	
+rb0-611	6	r 8B decode, 9/6 for 8B prefill	copy	docs/paper/paper1/paper1.md	Table 1. Kept and removed units per target cell in the primary block	| 8B prefill (2,048) | 9 | 6 | repeat (MEMBER_VALIDITY, PHYSICS_IN_SPAN; position 50); quad (PHYSICS_IN_SPAN; positions 68–71); quad (PHYSICS_IN_SPAN; positions 84–87); quad (PHYSICS_IN_SPAN; positions 88–91); quad (PHYSICS_IN_SPAN; positions 92–95) |	
+rb0-612	8B	ecode, 9/6 for 8B prefill). The	name				
+rb0-613	0.2	l mean is $m = 0.2\,\text{mean}(r	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-614	0.8	= 0.2\,\text{mean}(r) + 0.8\,\text{mean}(q)$, its 95	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-615	95	mean}(q)$, its 95% Student-$t$ s	derived				(in-031 + in-031 - 1) * 100; 0 dp nearest
+rb0-616	half	t$ statistical half-width is $h$,	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-617	0.2	adds the same $0.2/0.8$ mean of p	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-618	0.8	the same $0.2/0.8$ mean of per-r	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-619	half	ming bounds to half of the referen	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-620	1	drift allowance ($\frac{1}{2}A_{\mathrm{drift}}$;	copy	docs/paper/paper1/paper1.md	### F.11 Drift in full (Section 4.7)	mean, the midpoint energy and the end mean. Each run carries ½A into its cell's B, so a contrast, which differs	
+rb0-621	2	ift allowance ($\frac{1}{2}A_{\mathrm{drift}}$; ful	copy	docs/paper/paper1/paper1.md	### F.11 Drift in full (Section 4.7)	mean, the midpoint energy and the end mean. Each run carries ½A into its cell's B, so a contrast, which differs	
+rb0-622	F.8	port, Appendix F.8). The register	structural				
+rb0-623	1.6	s spanned $\pm$1.6% to $\pm$11%).	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Interval half-width over the mean | (upper − lower) ÷ 2 ÷ m, Table 2 | 4.5%, 11%, 1.6%, 2.4% | ±1.6% to ±11% |	
+rb0-624	11	m$1.6% to $\pm$11%). The **attri	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Interval half-width over the mean | (upper − lower) ÷ 2 ÷ m, Table 2 | 4.5%, 11%, 1.6%, 2.4% | ±1.6% to ±11% |	
+rb0-625	2.13	unded up) were 2.13, 2.73, 2.86, a	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49] | 0.1000 | 2.13 |	
+rb0-626	2.73	up) were 2.13, 2.73, 2.86, and 2.8	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-1.7B | prefill (2,048) | 26.25 | [23.32, 29.19] | 0.01282 | 2.73 |	
+rb0-627	2.86	re 2.13, 2.73, 2.86, and 2.85 J; w	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | decode | 198.36 | [195.23, 201.49] | 0.3874 | 2.86 |	
+rb0-628	2.85	.73, 2.86, and 2.85 J; within-sess	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request	| Qwen3-8B | prefill (2,048) | 128.28 | [125.19, 131.38] | 0.06264 | 2.85 |	
+rb0-629	0.591	(nearest) were 0.591, 0.945, 0.827,	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-630	0.945	t) were 0.591, 0.945, 0.827, and 0.	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	7.2288 (6.83 ÷ 0.945), n = 9	
+rb0-631	0.827	0.591, 0.945, 0.827, and 0.771 J,	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	8.9029 (7.36 ÷ 0.827), n = 7	
+rb0-632	0.771	45, 0.827, and 0.771 J, putting det	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	9.3794 (7.23 ÷ 0.771), n = 9	
+rb0-633	8.7	tion floors at 8.7 to 12.3 times	derived				ar-054 / ar-055; 1 dp nearest
+rb0-634	12.3	oors at 8.7 to 12.3 times repeatab	derived				ar-064 / ar-065; 1 dp nearest
+rb0-635	2	report, Tables 2–4).	structural				
+rb0-636	4	port, Tables 2–4).	structural				
+rb0-637	1.7B	Value (primary 1.7B decode) | How	name				
+rb0-638	51.21	int estimate | 51.21 J | $0.2\,\tex	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request,	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49]	
+rb0-639	0.2	e | 51.21 J | $0.2\,\text{mean}(r	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-640	0.8	| $0.2\,\text{mean}(r) + 0.8\,\text{mean}(q)$ (10 rep	copy	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	m = 0.2 × mean(r) + 0.8 × mean(q)	
+rb0-641	10	ext{mean}(q)$ (10 repeats, 8 nul	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 |	
+rb0-642	8	$ (10 repeats, 8 null quads) |	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 |	
+rb0-643	95	cal term $h$ | 95% Student-$t$ h	derived				(in-031 + in-031 - 1) * 100; 0 dp nearest
+rb0-644	half	5% Student-$t$ half-width | 0.0980	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-645	0.0980	$ half-width | 0.0980 J | Added line	copy	docs/paper/paper1/paper1.md	Table S5. Components of the intervals of Table	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 |	
+rb0-646	1.69	timing bound | 1.69 J (run bounds	copy	docs/paper/paper1/paper1.md	### H.2 Reported phase energies: components and labelled lines (Section 6.2)	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 | d117fq31p7-df-ph-decode-abs-r06 | 1.15 |	
+rb0-647	1.15	J (run bounds 1.15–2.13 J) | Part	copy	docs/paper/paper1/paper1.md	### H.2 Reported phase energies: components and labelled lines (Section 6.2)	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 | d117fq31p7-df-ph-decode-abs-r06 | 1.15 |	
+rb0-648	2.13	un bounds 1.15–2.13 J) | Part of a	copy	docs/paper/paper1/paper1.md	### 6.2 Reported phase energies	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49] | 0.1000 | 2.13 |	
+rb0-649	2.13	ribution floor 2.13 J (not added)	copy	docs/paper/paper1/paper1.md	### 6.2 Reported phase energies	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49] | 0.1000 | 2.13 |	
+rb0-650	Half	| Drift term | Half of drift allow	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-651	1	drift allowance ($\frac{1}{2}A_{\mathrm{drift}}$)	copy	docs/paper/paper1/paper1.md	### F.11 Drift in full (Section 4.7)	mean, the midpoint energy and the end mean. Each run carries ½A into its cell's B, so a contrast, which differs	
+rb0-652	2	ift allowance ($\frac{1}{2}A_{\mathrm{drift}}$) | 0	copy	docs/paper/paper1/paper1.md	### F.11 Drift in full (Section 4.7)	mean, the midpoint energy and the end mean. Each run carries ½A into its cell's B, so a contrast, which differs	
+rb0-653	0.486	rm{drift}}$) | 0.486 J ($A_{\mathrm	copy	docs/paper/paper1/paper1.md	### H.2 Reported phase energies: components and labelled lines (Section 6.2)	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 | d117fq31p7-df-ph-decode-abs-r06 | 1.15 |	
+rb0-654	0.973	thrm{drift}} = 0.973\text{ J}$, rou	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 |	
+rb0-655	2.18	allowance $B = 2.18\text{ J}$ ($B/	copy	docs/paper/paper1/paper1.md	Table S5. Components of the intervals of Table	| Qwen3-1.7B | decode | 0.0980 | 2.18 | 1.69 | 0.00 | 0.486 |	
+rb0-656	22.2	t{ J}$ ($B/h = 22.2$ from unrounde	copy	docs/paper/paper1/paper1.md	Table S10. Arithmetic on printed values, which are	| B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 |	
+rb0-657	48.92	pm (h + B)$ | [48.92, 53.49] J | Ou	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request,	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49]	
+rb0-658	53.49	B)$ | [48.92, 53.49] J | Outward-r	copy	docs/paper/paper1/paper1.md	Table 2. Reported gross phase energy per request,	| Qwen3-1.7B | decode | 51.21 | [48.92, 53.49]	
+rb0-659	4	ection floor | 4-step registere	count				enumerated: point; corners; guard; drift
+rb0-660	0.591	ed threshold | 0.591 $\to$ 4.79 $\t	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-661	4.79	| 0.591 $\to$ 4.79 $\to$ 5.77 J (	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-662	5.77	to$ 4.79 $\to$ 5.77 J (up) | Absol	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| decode | 5.77 | 2.97 |	
+rb0-663	2	bsolute form ($2^n$ corners, $n	copy	docs/paper/paper1/paper1.md	### D.4 Detection floor: corner enumeration, small-sample guard and example	found over all 2ⁿ corners of the box of values	
+rb0-664	10	corners, $n = 10$, guard 1, $+0	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-665	1	0$, guard 1, $+0.973\text{	copy	configs/campaigns/v5_claim_25g83/analysis_plan_block5.md	## 5. Estimator 2: detection floors	- **guard**: g(n) = 1 for n ≥ 10 and √(9/(n − 1)) for 5 ≤ n < 10 (`small_sample_guard_factor`): g(9) = 1.0607,	
+rb0-666	+0.973	10$, guard 1, $+0.973\text{ J}$ drif	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| Qwen3-1.7B | decode | 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 |	
+rb0-667	2.97	ve comparative 2.97 J (up) |	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| Qwen3-1.7B | decode | 5.77 | 2.97 |	
+rb0-668	8.1073	mathrm{dom}} = 8.1073$; $R_{\mathrm{	copy	docs/paper/paper1/paper1.md	### H.4 Dominance ratios (Section 6.4)	| Qwen3-1.7B | decode | 8.1073 (4.79 ÷ 0.591), n = 10 | 2.2381 (1.76 ÷ 0.785), n = 8 | 1.7046 (1.34 ÷ 0.785), n = 8 |	
+rb0-669	1.7046	\mathrm{cm}} = 1.7046$ | Shared-sign	copy	docs/paper/paper1/paper1.md	### H.4 Dominance ratios (Section 6.4)	| Qwen3-1.7B | decode | 8.1073 (4.79 ÷ 0.591), n = 10 | 2.2381 (1.76 ÷ 0.785), n = 8 | 1.7046 (1.34 ÷ 0.785), n = 8 |	
+rb0-670	2	\mathrm{cm}} < 2$ (registered t	copy	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	R ≥ 2 (equality passes) means that	
+rb0-671	2	ered threshold 2), so dominance	copy	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	R ≥ 2 (equality passes) means that	
+rb0-672	F.7	port, Appendix F.7 | Clock fit an	structural				
+rb0-673	A1	*Table A1. Line-by-line	structural				
+rb0-674	Qwen3-1.7B	ng for primary Qwen3-1.7B decode (proces	name				
+rb0-675	half	round up; the half-drift componen	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	| Recorded bounds over statistical half-width | B ÷ h, Table S5 | 22.2, 21.1, 19.4, 29.3 | 19 to 29 times |	
+rb0-676	2	report, Tables 2–4, S5, S10, Ap	structural				
+rb0-677	4	port, Tables 2–4, S5, S10, Appe	structural				
+rb0-678	S5	t, Tables 2–4, S5, S10, Appendix	structural				
+rb0-679	S10	ables 2–4, S5, S10, Appendix F.7.	structural				
+rb0-680	F.7	S10, Appendix F.7.*	structural				
+rb0-681	Four	**Four-step detection	count				enumerated: point; corners; guard; drift
+rb0-682	4.5	eport, Section 4.5, Appendix F.9)	structural				
+rb0-683	F.9	4.5, Appendix F.9): (1) take the	structural				
+rb0-684	1	ppendix F.9): (1) take the **wi	structural				
+rb0-685	95	nly (point) floor**, the larger of the largest absolute value and the 95% Student-$t$ prediction term $t_{\mathrm{crit}}\,\hat{\sigma}\sqrt{1	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	two-sided 95% prediction	
+rb0-686	1	t{\sigma}\sqrt{1 +	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	t × s × √(1 + 1/n), with s the sample	
+rb0-687	1	+ 1/n}$ over $n$ k	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	t × s × √(1 + 1/n), with s the sample	
+rb0-688	2	rative form); (2) take the larg	structural				
+rb0-689	2	loor over all $2^n$ low/high ti	copy	docs/paper/paper1/paper1.md	### D.4 Detection floor: corner enumeration, small-sample guard and example	found over all 2ⁿ corners of the box of values	
+rb0-690	3	ming corners; (3) for $5 \le n	structural				
+rb0-691	5	ners; (3) for $5 \le n < 10$ ke	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five (Appendix D.4).	
+rb0-692	10	for $5 \le n < 10$ kept units, m	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	udes its small-sample guard where n < 10, followed by the floor session's whole gross drift allowance; the floor-gate colum	
+rb0-693	9	iply by $\sqrt{9/(n - 1)}$ (und	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five	
+rb0-694	1	$\sqrt{9/(n - 1)}$ (undefined	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five	
+rb0-695	5	ndefined below 5); and (4) add	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five (Appendix D.4).	
+rb0-696	4	below 5); and (4) add $A_{\math	structural				
+rb0-697	1.7B	ample (primary 1.7B decode, Table	name				
+rb0-698	A1	decode, Table A1): point floor	structural				
+rb0-699	0.591	): point floor 0.591 J widens acros	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-700	2	widens across $2^n$ corners ($n	copy	docs/paper/paper1/paper1.md	### D.4 Detection floor: corner enumeration, small-sample guard and example	found over all 2ⁿ corners of the box of values	
+rb0-701	10	corners ($n = 10$, guard 1) to	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-702	1	0$, guard 1) to 4.79 J; ad	copy	configs/campaigns/v5_claim_25g83/analysis_plan_block5.md	## 5. Estimator 2: detection floors	- **guard**: g(n) = 1 for n ≥ 10 and √(9/(n − 1)) for 5 ≤ n < 10 (`small_sample_guard_factor`): g(9) = 1.0607,	
+rb0-703	4.79	$, guard 1) to 4.79 J; adding 0.97	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios, primary block, M3 Max	8.1073 (4.79 ÷ 0.591), n = 10	
+rb0-704	0.973	4.79 J; adding 0.973 J drift and ro	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| 5.77 | 2.97 | 5.77 | 0.973 | 10 / 8 |	
+rb0-705	5.77	ing up gives **5.77 J** (above com	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| decode | 5.77 | 2.97 |	
+rb0-706	2.97	ve comparative 2.97 J, rounded up)	copy	docs/paper/paper1/paper1.md	Table 3. Detection floors, primary block, M3 Max	| Qwen3-1.7B | decode | 5.77 | 2.97 |	
+rb0-707	four	int floor (all four primary floors	count	docs/paper/paper1/paper1.md	## Abstract	The first assigns processor-rail energy, as the `powermetrics` sampler reports it, to the *prefill* and *decode* phases of a request by each record's time overlap with the phase, for Qwen3-1.7B and Qwen3-8B at 4 bits. On M3 Max / MLX / powermetrics SoC rails, from one session per model, the four reported gross phase energies were 26.25 to 198.36 J per request, with intervals of ±1.6% to ±11%. The registered detection floors, below which a contrast is not reported as a direction, were 5.77 to 10.18 J (5% to 31% of the phase energy), each set by the clock-anchor timing bound (the largest change in a run's assigned energy when each phase edge and the whole record trace are moved within their recorded timing bounds) and not by run-to-run repeatability (repeatability-only floors: 0.591 to 0.945 J). Timing movement did not at least double every detection floor, so the registered statement that timing attribution dominates the detection floor is not made. In a registered descriptive cross-check, the rails held a median 0.36 to 0.38 of the energy a request added at the laptop's DC input plus the battery term; the adapter's AC-to-DC loss is not included. The decode and 2,048-token prefill contrasts, 8B minus 1.7B, were both *direction supported* in one session, at 146.63 J (decision interval [141.35, 151.91] J; 6 of 10 planned quads kept) and 101.81 J ([95.80, 107.82] J; 5 of 10), 14.4 and 11.5 times their floors. Both contrasts replicated under the registered definition: each of the three replication contrast sessions gave the primary session's outcome word and sign. Over the four sessions the between-session standard deviations of the two contrasts were 0.364 J and 0.165 J, 0.25% and 0.16% of their means. Phase attribution is reported without a measured instrument phase-accounting check.	
+rb0-708	Two	ming-limited). Two unguarded, pre	count	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	Two models, two phases and two forms give eight R values and four R_cm values. They share runs and are	
+rb0-709	doubles	iming at least doubles every floor: i	count	docs/paper/paper1/paper1.md	### 4.6 The dominance ratio (threshold rationale and example in Appendix D.5)	at least doubles the floor.	
+rb0-710	one	\mathrm{cm}}$ (one common sign ac	count	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	uncertainty with its own sign, over every sign combination. R_cm retains one shared sign for scalar energy	
+rb0-711	F.10	port, Appendix F.10). Stating domi	structural				
+rb0-712	twelve	e requires all twelve primary ratios	count	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	holds when every one of the twelve is at least 2	
+rb0-713	eight	rimary ratios (eight $R_{\mathrm{do	count	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	give eight R values and four R_cm values	
+rb0-714	four	mathrm{dom}}$, four $R_{\mathrm{cm	count	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	give eight R values and four R_cm values	
+rb0-715	2	d threshold of 2 (chosen becaus	copy	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	R ≥ 2 (equality passes) means that	
+rb0-716	1	ny cutoff near 1 lets tiny timi	copy	docs/paper/paper1/paper1.md	### D.5 Dominance threshold and example	For R (Section 4.6), a threshold merely above 1 would let any positive timing width decide the answer, so the	
+rb0-717	D.5	port, Appendix D.5): all eight $R	structural				
+rb0-718	eight	ndix D.5): all eight $R_{\mathrm{do	count	docs/paper/paper1/paper1.md	### 6.4 Does timing movement at least double every floor?	All eight independent-corner ratios R are at least 2	
+rb0-719	2.2109	dom}}$ passed (2.2109 to 9.3794), bu	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	| Qwen3-8B | decode | 8.9029 (7.36 ÷ 0.827), n = 7 | 2.2109 (2.15 ÷ 0.972), n = 7 |	
+rb0-720	9.3794	sed (2.2109 to 9.3794), but three of	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	| Qwen3-8B | prefill (2,048) | 9.3794 (7.23 ÷ 0.771), n = 9 | 4.2317 (2.40 ÷ 0.568), n = 6 | 2.7704 (1.57 ÷ 0.568), n = 6 |	
+rb0-721	three	o 9.3794), but three of four $R_{\m	count	docs/paper/paper1/paper1.md	### H.9 What Part 1 establishes	twelve ratios to reach 2, and three did not	
+rb0-722	four	, but three of four $R_{\mathrm{cm	count	docs/paper/paper1/paper1.md	### 6.4 Does timing movement at least double every floor?	Three of the four shared-sign replays are not: R_cm = 1.7046 for 1.7B decode (1.34 ÷ 0.785 J, n = 8), R_cm = 1.99975 for 1.7B prefill	
+rb0-723	2	}}$ fell below 2—1.7046 (1.7B d	copy	docs/paper/paper1/paper1.md	### 6.4 Does timing movement at least double every floor?	All eight independent-corner ratios R are at least 2	
+rb0-724	1.7046	$ fell below 2—1.7046 (1.7B decode),	copy	docs/paper/paper1/paper1.md	### 6.4 Does timing movement at least double every floor?	Three of the four shared-sign replays are not: R_cm = 1.7046 for 1.7B decode (1.34 ÷ 0.785 J, n = 8), R_cm = 1.99975 for 1.7B prefill	
+rb0-725	1.7B	elow 2—1.7046 (1.7B decode), 1.999	name				
+rb0-726	1.99975	(1.7B decode), 1.99975 (1.7B prefill)	copy	docs/paper/paper1/paper1.md	### 6.4 Does timing movement at least double every floor?	Three of the four shared-sign replays are not: R_cm = 1.7046 for 1.7B decode (1.34 ÷ 0.785 J, n = 8), R_cm = 1.99975 for 1.7B prefill	
+rb0-727	1.7B	ode), 1.99975 (1.7B prefill), and	name				
+rb0-728	1.7616	prefill), and 1.7616 (8B decode; 8B	copy	docs/paper/paper1/paper1.md	### 6.4 Does timing movement at least double every floor?	and R_cm = 1.7616 for 8B decode	
+rb0-729	8B	), and 1.7616 (8B decode;	name				
+rb0-730	8B	decode; 8B prefill 2.7704	name				
+rb0-731	2.7704	de; 8B prefill 2.7704; full report,	copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	| Qwen3-8B | prefill (2,048) | 9.3794 (7.23 ÷ 0.771), n = 9 | 4.2317 (2.40 ÷ 0.568), n = 6 | 2.7704 (1.57 ÷ 0.568), n = 6 |	
+rb0-732	4	report, Table 4)—as did ratios	structural				
+rb0-733	6.8	eport, Section 6.8), in 7 of the	structural				
+rb0-734	7	ction 6.8), in 7 of the 12 repl	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	**What the replication shows.** *Between sessions.* In 7 of the 12 cross-session comparisons the contrast session and its paired floor session differ by more than their statistical half	
+rb0-735	12	), in 7 of the 12 replication cr	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	**What the replication shows.** *Between sessions.* In 7 of the 12 cross-session comparisons the contrast session and its paired floor session differ by more than their statistical half-widths.	
+rb0-736	half	nd statistical half-widths—all six	count	docs/paper/paper1/paper1.md	### 6.8 Replication	In 7 of the 12 cross-session comparisons the contrast session and its paired floor session differ by more than their statistical half-widths. All six comparisons for the 8B model do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary b	
+rb0-737	six	alf-widths—all six 8B checks read	count	docs/paper/paper1/paper1.md	### 6.8 Replication	ross-session comparisons the contrast session and its paired floor session differ by more than their statistical half-widths. All six comparisons for the 8B model do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary block: −0.422 J fo	
+rb0-738	8B	widths—all six 8B checks read lo	name				
+rb0-739	0.352	ast session by 0.352 to 0.549 J (0.	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	ore than their statistical half-widths. All six comparisons for the 8B model do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary block: −0.422 J for decode, which differed, and −0.261 J for prefill, which agreed); one of the six for	
+rb0-740	0.549	on by 0.352 to 0.549 J (0.2% to 0.4	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	their statistical half-widths. All six comparisons for the 8B model do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary block: −0.422 J for decode, which differed, and −0.261 J for prefill, which agreed); one of the six for the 1.7B	
+rb0-741	0.2	52 to 0.549 J (0.2% to 0.4%) and	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	d in these comparisons, so we report the consistent sign and do not attribute it; we did not test a cause. The 8B differences are 0.2% to 0.4% of the phase energy and the 1.7B one 1.4%; all are far inside every decision interval, and the two separately collect	
+rb0-742	0.4	549 J (0.2% to 0.4%) and one of s	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	se comparisons, so we report the consistent sign and do not attribute it; we did not test a cause. The 8B differences are 0.2% to 0.4% of the phase energy and the 1.7B one 1.4%; all are far inside every decision interval, and the two separately collected cells	
+rb0-743	one	% to 0.4%) and one of six 1.7B ch	count	docs/paper/paper1/paper1.md	### 6.8 Replication	on reads lower, by 0.352 to 0.549 J (primary block: −0.422 J for decode, which differed, and −0.261 J for prefill, which agreed); one of the six for the 1.7B model does (+0.372 J). The sign is the same in every 8B comparison of both blocks. Pack, position in t	
+rb0-744	six	4%) and one of six 1.7B checks re	count	docs/paper/paper1/paper1.md	### 6.8 Replication	ross-session comparisons the contrast session and its paired floor session differ by more than their statistical half-widths. All six comparisons for the 8B model do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary block: −0.422 J fo	
+rb0-745	1.7B	and one of six 1.7B checks read hi	name				
+rb0-746	+0.372	read higher by +0.372 J (1.4%)—while	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	mary block: −0.422 J for decode, which differed, and −0.261 J for prefill, which agreed); one of the six for the 1.7B model does (+0.372 J). The sign is the same in every 8B comparison of both blocks. Pack, position in the round and session are confounded in t	
+rb0-747	1.4	r by +0.372 J (1.4%)—while in the	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	t sign and do not attribute it; we did not test a cause. The 8B differences are 0.2% to 0.4% of the phase energy and the 1.7B one 1.4%; all are far inside every decision interval, and the two separately collected cells are not differenced into any claim.	
+rb0-748	8B	primary block 8B decode differe	name				
+rb0-749	−0.422	code differed (−0.422 J) and 8B pref	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	idths. All six comparisons for the 8B model do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary block: −0.422 J for decode, which differed, and −0.261 J for prefill, which agreed); one of the six for the 1.7B model does (+0.372 J). T	
+rb0-750	8B	(−0.422 J) and 8B prefill agreed	name				
+rb0-751	−0.261	refill agreed (−0.261 J); 8B replica	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	el do, and in each the contrast session reads lower, by 0.352 to 0.549 J (primary block: −0.422 J for decode, which differed, and −0.261 J for prefill, which agreed); one of the six for the 1.7B model does (+0.372 J). The sign is the same in every 8B compariso	
+rb0-752	8B	ed (−0.261 J); 8B replication ab	name				
+rb0-753	6	report, Table 6) sat 1.	structural				
+rb0-754	1.69	, Table 6) sat 1.69 to 3.23 J belo	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	*Floors.* The replication's 8B absolute floors (6.95 to 7.79 J for decode, 6.75 to 7.14 J for prefill) are 1.69 to 3.23 J below the primary block's (10.18 and 8.83 J in Table 6, where floors round to nearest). Each is the operative floor	
+rb0-755	3.23	6) sat 1.69 to 3.23 J below primar	copy	docs/paper/paper1/paper1.md	### 6.8 Replication	*Floors.* The replication's 8B absolute floors (6.95 to 7.79 J for decode, 6.75 to 7.14 J for prefill) are 1.69 to 3.23 J below the primary block's (10.18 and 8.83 J in Table 6, where floors round to nearest). Each is the operative floor before	
+rb0-756	10	isons schedule 10 **contrast qua	copy	docs/paper/paper1/paper1.md	### G.2 Packs and the shape of a session in full (Section 5.2)	each half holds 10 contrast quads (40	
+rb0-757	one	r phase inside one **contrast ses	count	docs/paper/paper1/paper1.md	## 4. Phase attribution with explicit limits	| Contrast, its intervals, Holm-adjusted p and leave-one-quad-out (4.8) | At least five kept contrast quads of one session | Table 5; Section 6.5 | The outcome word, by precedence; verdict influence bars L2 |	
+rb0-758	1.7B	, each ordered 1.7B, 8B, 8B,	name				
+rb0-759	8B	on**, each ordered 1.7B, 8B,	name				
+rb0-760	8B	, 8B, 1.7B (at leas	name				
+rb0-761	1.7B	, 8B, 8B, 1.7B (at least 5 ke	name				
+rb0-762	5	1.7B (at least 5 kept per phase	copy	docs/paper/paper1/paper1.md	### H.5 The two model contrasts in full (Section 6.5)	the verdict; the 5 leave-one-out estimates run from 101.68 to 101.87 J, each over 4 quads, one fewer than a contrast's minimum of 5 kept quads (Section 4.8); the registered check recomputes the contrast on the remaining quads and does not re-apply that minimum	
+rb0-763	6	contrasts kept 6 of 10 decode q	count	docs/paper/paper1/paper1.md	### 6.1 What was collected	removed 9 of the 20 planned contrast quads, keeping 6 of 10 for decode and 5 of 10 for 2,048-token prefill, so the prefill contrast rests on the registered minimum of 5 quads	
+rb0-764	10	asts kept 6 of 10 decode quads a	count	docs/paper/paper1/paper1.md	### 6.1 What was collected	removed 9 of the 20 planned contrast quads, keeping 6 of 10 for decode and 5 of 10 for 2,048-token prefill, so the prefill contrast rests on the registered minimum of 5 quads	
+rb0-765	5	code quads and 5 of 10 prefill	count	docs/paper/paper1/paper1.md	### 6.1 What was collected	removed 9 of the 20 planned contrast quads, keeping 6 of 10 for decode and 5 of 10 for 2,048-token prefill, so the prefill contrast rests on the registered minimum of 5 quads	
+rb0-766	10	quads and 5 of 10 prefill quads	count	docs/paper/paper1/paper1.md	### 6.1 What was collected	removed 9 of the 20 planned contrast quads, keeping 6 of 10 for decode and 5 of 10 for 2,048-token prefill, so the prefill contrast rests on the registered minimum of 5 quads	
+rb0-767	8B	contention on 8B); replication	name				
+rb0-768	10	sessions kept 10 of	copy	docs/paper/paper1/paper1.md	### H.8 Replication in full (Section 6.8)	| r1-gamma | GAMMA | 1 | decode: 10 quads; 2,048-token prefill: 8 quads | `trace_csv_plist_mismatch` × 2 | passed | r1-alpha (same round), r1-beta (same round) | `	
+rb0-769	10	of 10 decode quads and 8 to	copy	docs/paper/paper1/paper1.md	### H.8 Replication in full (Section 6.8)	| r3-gamma | GAMMA | 3 | decode: 10 quads; 2,048-token prefill: 10 quads | none | passed | r3-alpha (same round), r3-beta (same round) | `code.executed_differs_fro	
+rb0-770	8	code quads and 8 to 10 prefill	copy	docs/paper/paper1/paper1.md	### H.8 Replication in full (Section 6.8)	| r1-gamma | GAMMA | 1 | decode: 10 quads; 2,048-token prefill: 8 quads | `trace_csv_plist_mismatch` × 2 | passed | r1-alpha (same round), r1-beta (same round) | `code.executed_differs_from_seal	
+rb0-771	10	quads and 8 to 10 prefill quads	copy	docs/paper/paper1/paper1.md	### H.8 Replication in full (Section 6.8)	| r3-gamma | GAMMA | 3 | decode: 10 quads; 2,048-token prefill: 10 quads | none | passed | r3-alpha (same round), r3-beta (same round) | `code.executed_differs_fro	
+rb0-772	20	report, Table 20, Appendix H.1)	structural				
+rb0-773	H.1	e 20, Appendix H.1). This fixed u	structural				
+rb0-774	two	drift when the two models' time c	count	docs/paper/paper1/paper1.md	## Appendix K. Validity and instrumentation tables, and the limitations in full	| **Temporal dependence** (all boundaries) | Repeats and quads are independent units. A quad's A, B, B, A order cancels an additiv	
+rb0-775	8B	erences $d_j$ (8B minus 1.7B), w	name				
+rb0-776	1.7B	d_j$ (8B minus 1.7B), we compute $	name				
+rb0-777	95	$\bar{d}$, its 95% Student-$t$ *	copy	docs/paper/paper1/paper1.md	### 6.5 The two model contrasts	within-session 95% interval [146.44, 146.82] J	
+rb0-778	146.44	** (primary: $[146.44, 146.82]\text{	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-779	146.82	ary: $[146.44, 146.82]\text{ J}$ dec	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| decode | 6 of 10 | 146.63 | [146.44, 146.82] | [141.35, 151.91] | 10.18 | 1.2 × 10⁻¹⁵ | direction supported | L2 |	
+rb0-780	101.44	J}$ decode, $[101.44, 102.18]\text{	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-781	102.18	ode, $[101.44, 102.18]\text{ J}$ pre	copy	docs/paper/paper1/paper1.md	Table 5. Primary contrasts	| prefill (2,048) | 5 of 10 | 101.81 | [101.44, 102.18] | [95.80, 107.82] | 8.84 | 1.7 × 10⁻¹¹ | direction supported | L2 |	
+rb0-782	0.05	ion ($\alpha = 0.05$) plus leave-o	copy	docs/paper/paper1/paper1.md	### F.12 Model contrasts, outcome words and the claims ladder in full (Section 4.8)	Holm's method at α = 0.05 [26]; a contrast that cannot be estimated keeps the family size at two.	
+rb0-783	one	5$) plus leave-one-quad-out check	count	docs/paper/paper1/paper1.md	## 4. Phase attribution with explicit limits	| Contrast, its intervals, Holm-adjusted p and leave-one-quad-out (4.8) | At least five kept contrast quads of one session | Table 5; Section 6.5 | The outcome word, by precedence; verdict influence bars L2 |	
+rb0-784	first	comes take the first applicable lab	structural				
+rb0-785	5	ng input or $< 5$ quads), `not_	copy	docs/paper/paper1/paper1.md	### H.5 The two model contrasts in full (Section 6.5)	changes the verdict; the 6 leave-one-out estimates run from 146.57 to 146.67 J. Prefill: no single quad changes the verdict; the 5 leave-one-out estimates run from 101.68 to 101.87 J, each over 4 quads, one fewer than a contrast's minimum of 5 kept quads (Sec	
+rb0-786	zero	erval includes zero while statisti	copy	docs/paper/paper1/paper1.md	### F.12 Model contrasts, outcome words and the claims ladder in full (Section 4.8)	te, or the decision interval contains zero while the metrology interval does not. A session with an undefined drift screen	
+rb0-787	zero	erval includes zero or Holm does n	copy	docs/paper/paper1/paper1.md	### F.12 Model contrasts, outcome words and the claims ladder in full (Section 4.8)	- **unresolved**: the metrology interval contains zero, or Holm's correction does not reject;	
+rb0-788	0.2	gy SDs were $< 0.2\%$ (single-sou	copy	docs/paper/paper1/paper1.md	### H.11 Derived figures (Table S10)	standard deviation of a phase energy over its mean | Table 6, four sessions (single-source) | 0.13%, 0.13%, 0.18%, 0.14% | "under 0.2%", with the label; never in the abstract or conclusion |	
+rb0-789	0	ry result left 0 to 4 of 5 quad	count	docs/paper/paper1/paper1.md	### 6.5 The two model contrasts	the replication contrasts keep 0 to 4 of the 5 quads required	
+rb0-790	4	sult left 0 to 4 of 5 quads and	count	docs/paper/paper1/paper1.md	### 6.5 The two model contrasts	the replication contrasts keep 0 to 4 of the 5 quads required	
+rb0-791	5	left 0 to 4 of 5 quads and no l	count	docs/paper/paper1/paper1.md	### 6.5 The two model contrasts	the replication contrasts keep 0 to 4 of the 5 quads required	
+rb0-792	19	report, Table 19).	structural				
+rb0-793	2	**Study 2 synthetic work	structural				
+rb0-794	4	ample (Section 4, Figure 2).**	structural				
+rb0-795	2	tion 4, Figure 2).** Using inve	structural				
+rb0-796	0.030	t-set energies 0.030, 0.045, and 0.	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-797	0.045	nergies 0.030, 0.045, and 0.066 $\p	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-798	0.066	30, 0.045, and 0.066 $\pm$ 0.001 J/	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-799	0.001	nd 0.066 $\pm$ 0.001 J/pass and inv	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-800	0.038	ut energy $e = 0.038 \pm 0.001\text	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	e = 0.016966 + 0.010685·b; a held-out model with b = 1.9378 GB and an invented measured e of 0.038 ± 0.001 J gets	
+rb0-801	0.001	$e = 0.038 \pm 0.001\text{ J}$ at t	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	measurements):* with fit-set energies of 0.030, 0.045 and 0.066 J per pass, ±0.001 J, the bytes line is	
+rb0-802	1.2322	ssors—fit $b = 1.2322, 2.6027, 4.597	copy	docs/registrations/bytes_pack_v1.md	line 297	*Worked example (synthetic numbers, not measurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.06	
+rb0-803	2.6027	t $b = 1.2322, 2.6027, 4.5974\text{	copy	docs/registrations/bytes_pack_v1.md	line 297	*Worked example (synthetic numbers, not measurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.	
+rb0-804	4.5974	.2322, 2.6027, 4.5974\text{ GB}$, $R	copy	docs/registrations/bytes_pack_v1.md	line 297	*Worked example (synthetic numbers, not measurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. T	
+rb0-805	0.9680	xt{ GB}$, $R = 0.9680, 2.2629, 4.607	copy	docs/registrations/bytes_pack_v1.md	line 297	ample (synthetic numbers, not measurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line i	
+rb0-806	2.2629	, $R = 0.9680, 2.2629, 4.6077\text{	copy	docs/registrations/bytes_pack_v1.md	line 297	ynthetic numbers, not measurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.	
+rb0-807	4.6077	.9680, 2.2629, 4.6077\text{ GB}$, $\	copy	docs/registrations/bytes_pack_v1.md	line 297	numbers, not measurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.016966 +	
+rb0-808	2.37	GB}$, $\tau = 2.37/512, 4.48/512,	copy	docs/registrations/bytes_pack_v1.md	line 297	easurements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.016966 + 0.010685 · b.	
+rb0-809	512	, $\tau = 2.37/512, 4.48/	copy	docs/registrations/bytes_pack_v1.md	line 297	ements).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.016966 + 0.010685 · b. A hel	
+rb0-810	4.48	au = 2.37/512, 4.48/512, 7.70/512\	copy	docs/registrations/bytes_pack_v1.md	line 297	s).* Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.016966 + 0.010685 · b. A held-out	
+rb0-811	512	, 4.48/512, 7.70/	copy	docs/registrations/bytes_pack_v1.md	line 297	Fit points use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.016966 + 0.010685 · b. A held-out mode	
+rb0-812	7.70	512, 4.48/512, 7.70/512\text{ s}$;	copy	docs/registrations/bytes_pack_v1.md	line 297	oints use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.016966 + 0.010685 · b. A held-out model wit	
+rb0-813	512	, 7.70/512\text{ s}$; hel	copy	docs/registrations/bytes_pack_v1.md	line 297	use the pilot's b, R and decode time (b = 1.2322, 2.6027, 4.5974 GB; R = 0.9680, 2.2629, 4.6077 GB; τ = 2.37/512, 4.48/512, 7.70/512 s) with invented e = 0.030, 0.045, 0.066 J ± 0.001 J. The bytes line is e = 0.016966 + 0.010685 · b. A held-out model with the	
+rb0-814	1.9378	held-out $b = 1.9378\text{ GB}$, $R	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	e = 0.016966 + 0.010685·b; a held-out model with b = 1.9378 GB and an invented measured e of 0.038 ± 0.001 J gets	
+rb0-815	17.1746	xt{ GB}$, $R = 17.1746\text{ GB}$, $\	copy	docs/registrations/bytes_pack_v1.md	line 297	0.001 J. The bytes line is e = 0.016966 + 0.010685 · b. A held-out model with the 30B-A3B's pilot regressors (b = 1.9378 GB, R = 17.1746 GB, τ = 0.010840 s) and an invented measured e = 0.038 ± 0.001 J gets prediction intervals bytes [0.036672, 0.038672], res	
+rb0-816	5.55	GB}$, $\tau = 5.55/512\text{ s}$	copy	docs/paper/paper1/paper1-short.md	### C.1 Estimator definitions and formulas	er pass $\tau = 2.37/512$, $4.48/512$, $7.70/512\text{ s}$; held-out $b = 1.9378\text{ GB}$, $R = 17.1746\text{ GB}$, and $\tau = 5.55/512\text{ s}$ (the registration prints this $\tau$ only as $0.010840\text{ s}$, which gives $[0.050715, 0.052715]\text{ J}$;	
+rb0-817	512	, $\tau = 5.55/512\text{ s}$ from	copy	docs/paper/paper1/paper1.md	### 7.5 Results	Energies per pass carry the registered label "512 decode forward passes, one of which yields no returned	
+rb0-818	2	uration (Study 2 registration,	structural				
+rb0-819	8	ation, Section 8, prints only $	structural				
+rb0-820	0.010840	, prints only $0.010840\text{ s}$ for	copy	docs/registrations/bytes_pack_v1.md	line 297	tes line is e = 0.016966 + 0.010685 · b. A held-out model with the 30B-A3B's pilot regressors (b = 1.9378 GB, R = 17.1746 GB, τ = 0.010840 s) and an invented measured e = 0.038 ± 0.001 J gets prediction intervals bytes [0.036672, 0.038672], resident [0.181187,	
+rb0-821	2	is input)—the $2^3 = 8$ endpoin	copy	docs/paper/paper1/paper1-short.md	## 7. Study 2: predicting decode energy across models	**Envelopes, verdicts, and the MoE answer.** Because each fit point is an interval, each predictor yields $2³ = 8$ lines across en	
+rb0-822	3	input)—the $2^3 = 8$ endpoint-	copy	docs/paper/paper1/paper1-short.md	## 7. Study 2: predicting decode energy across models	**Envelopes, verdicts, and the MoE answer.** Because each fit point is an interval, each predictor yields $2³ = 8$ lines across en	
+rb0-823	8	ut)—the $2^3 = 8$ endpoint-comb	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits	
+rb0-824	0.036672	nearest) of $[0.036672, 0.038672]\tex	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and	
+rb0-825	0.038672	of $[0.036672, 0.038672]\text{ J}$ (by	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and	
+rb0-826	0.181187	J}$ (bytes), $[0.181187, 0.197589]\tex	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and	
+rb0-827	0.197589	), $[0.181187, 0.197589]\text{ J}$ (si	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	prediction intervals of [0.036672, 0.038672] J (bytes), [0.181187, 0.197589] J (resident) and	
+rb0-828	0.050714	memory), and $[0.050714, 0.052714]\tex	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	[0.050714, 0.052714] J (time); only bytes overlaps, so the word is `bytes`.	
+rb0-829	0.052714	nd $[0.050714, 0.052714]\text{ J}$ (ti	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	[0.050714, 0.052714] J (time); only bytes overlaps, so the word is `bytes`.	
+rb0-830	0.010840	ounded $\tau = 0.010840\text{ s}$ shif	copy	docs/registrations/bytes_pack_v1.md	line 297	tes line is e = 0.016966 + 0.010685 · b. A held-out model with the 30B-A3B's pilot regressors (b = 1.9378 GB, R = 17.1746 GB, τ = 0.010840 s) and an invented measured e = 0.038 ± 0.001 J gets prediction intervals bytes [0.036672, 0.038672], resident [0.181187,	
+rb0-831	0.050715	ast digit to $[0.050715, 0.052715]\tex	copy	docs/paper/paper1/paper1-short.md	### C.1 Estimator definitions and formulas	7.1746\text{ GB}$, and $\tau = 5.55/512\text{ s}$ (the registration prints this $\tau$ only as $0.010840\text{ s}$, which gives $[0.050715, 0.052715]\text{ J}$; its printed time envelope $[0.050714, 0.052714]\text{ J}$ is reproduced by $5.55/512\text{ s}$, the	
+rb0-832	0.052715	to $[0.050715, 0.052715]\text{ J}$), s	copy	docs/paper/paper1/paper1-short.md	### C.1 Estimator definitions and formulas	t{ GB}$, and $\tau = 5.55/512\text{ s}$ (the registration prints this $\tau$ only as $0.010840\text{ s}$, which gives $[0.050715, 0.052715]\text{ J}$; its printed time envelope $[0.050714, 0.052714]\text{ J}$ is reproduced by $5.55/512\text{ s}$, the pilot's h	
+rb0-833	2	endix B. Study 2 chronology, in	structural				
+rb0-834	2	**Study 2 pre-registrati	structural				
+rb0-835	1	logy (Sections 1, 4, 5).** On *	structural				
+rb0-836	4	y (Sections 1, 4, 5).** On **Oc	structural				
+rb0-837	5	Sections 1, 4, 5).** On **Octob	structural				
+rb0-838	20	* On **October 20,	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, first draft ("the 20 October draft") | `d1223517f` | committed 2026-10-20 08:04 PDT; branch `docs/2026-10-20-bytes-registration` created on origin w	
+rb0-839	2026	**October 20, 2026** (15:18 UTC o	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, first draft ("the 20 October draft") | `d1223517f` | committed 2026-10-20 08:04 PDT; branch `docs/2026-10-20-bytes-registration` created on origin with this commit at 2026-10-20 15:18:49 UTC (0	
+rb0-840	15	er 20, 2026** (15:18 UTC on GitH	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	f` | committed 2026-10-20 08:04 PDT; branch `docs/2026-10-20-bytes-registration` created on origin with this commit at 2026-10-20 15:18:49 UTC (08:18 PDT) | GitHub push log |	
+rb0-841	18	20, 2026** (15:18 UTC on GitHub;	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| committed 2026-10-20 08:04 PDT; branch `docs/2026-10-20-bytes-registration` created on origin with this commit at 2026-10-20 15:18:49 UTC (08:18 PDT) | GitHub push log |	
+rb0-842	21	k text October 21, 09:49 UTC, ni	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, last text before H ("pre-H text") | `91b20d7c2` | pushed 2026-10-21 09:49:59 UTC | GitHub push log; it is still that branch's head |	
+rb0-843	09	xt October 21, 09:49 UTC, nine h	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, last text before H ("pre-H text") | `91b20d7c2` | pushed 2026-10-21 09:49:59 UTC | GitHub push log; it is still that branch's head |	
+rb0-844	49	October 21, 09:49 UTC, nine hour	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration, last text before H ("pre-H text") | `91b20d7c2` | pushed 2026-10-21 09:49:59 UTC | GitHub push log; it is still that branch's head |	
+rb0-845	nine	21, 09:49 UTC, nine hours before t	count	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	So the pre-H text was on the public origin 9 h 06 min before session H started. The push log is saved in	
+rb0-846	first	urs before the first check session	structural				
+rb0-847	18	ssion began at 18:56 UTC), befor	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| **Session H starts** | `bytes-h-20261021T185555335572Z` | 2026-10-21 18:55:55 UTC (11:55 PDT); export committed 19:07 PDT | session id; FACTS.md §6 |	
+rb0-848	56	on began at 18:56 UTC), before a	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| **Session H starts** | `bytes-h-20261021T185555335572Z` | 2026-10-21 18:55:55 UTC (11:55 PDT); export committed 19:07 PDT | sess	
+rb0-849	2	d on the Study 2 workload, a dr	structural				
+rb0-850	2	t of the Study 2 registration w	structural				
+rb0-851	three	raft fixed the three predictors and	count	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	1. The registration's question, its three predictors, the predictor values of all ten models, the fit and	
+rb0-852	three	workload, the three dense fit mode	count	../brief-checks/prereg-audit-sol/AUDIT.md	## Verdict	Before BYTES-workload power measurements, the public 20 October draft fixed the three predictors and their construction, the three dense fit models, six unconditional held-outs, the conditional 8-bit slot, the core cell and pass arithmetic, the envelope a	
+rb0-853	six	fit models and six unconditional	count	../brief-checks/prereg-audit-sol/AUDIT.md	## Verdict	ad power measurements, the public 20 October draft fixed the three predictors and their construction, the three dense fit models, six unconditional held-outs, the conditional 8-bit slot, the core cell and pass arithmetic, the envelope and verdict rules, the si	
+rb0-854	first	size-in-memory-first MoE answer rul	structural				
+rb0-855	ten	afterward. All ten models' predic	count	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	1. The registration's question, its three predictors, the predictor values of all ten models, the fit and	
+rb0-856	20	etween October 20 and the frozen	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	first check session. The manifest's predictor values are identical to those pushed on 20 October; the estimator	
+rb0-857	15	l from October 15 to the frozen	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	15 October.	
+rb0-858	25	the **October 25** seal, two un	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration sealed (pass 1) | `6731d5249` | 2026-10-25 01:25 PDT | commit |	
+rb0-859	two	ber 25** seal, two unmasked, non-	count	../brief-checks/prereg-audit-sol/AUDIT.md	## Verdict	velope and verdict rules, the size-in-memory-first MoE rule, and the per-family Bonferroni divisors. The 25 October seal followed two unblinded, non-claim checks. H supplied the evidence for retaining the 8-bit model and for the signed battery correction, its	
+rb0-860	ten	d workload—all ten models on **Oc	count	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-outs with alternating refe	
+rb0-861	21	s on **October 21** and three he	copy	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-	
+rb0-862	three	tober 21** and three held-out model	count	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-outs with alternating references. Both were non-claim and used no hidden offsets. Their energies were read and partly p	
+rb0-863	two	ld-out models (two MoE) on **Octo	count	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	workload: all ten models on October 21, three held-out models on October 23 (two of them MoE,	
+rb0-864	23	) on **October 23**—measured dec	copy	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-outs with alternating references. Both were non-claim and used no hidden offsets. Their energ	
+rb0-865	Nine	hing withheld. Nine rules and code	count	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	printed result.** There are nine. Grouped by what they can touch:	
+rb0-866	21	nothing withheld. Nine rules and code repairs settled between October 21 and the October 25 seal can affect printed results:	copy	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-	
+rb0-867	25	settled between October 21 and the October 25 seal can affect printed results:	copy	../brief-checks/prereg-audit-fable/AUDIT.md	## 0. Reference points	| Registration sealed (pass 1) | `6731d5249` | 2026-10-25 01:25 PDT | commit |	
+rb0-868	three	- *All three measurement po	count	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	All three measurement points:	
+rb0-869	1	ment points:* (1) keeping 8-bit	structural				
+rb0-870	8	:* (1) keeping 8-bit Qwen3-	copy	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	1. The 8-bit model was kept, under the draft's own written resolvability rule. The draft wrote	
+rb0-871	Qwen3-8B	keeping 8-bit Qwen3-8B under the draf	name				
+rb0-872	21	both branches—21 consistency ch	copy	docs/registrations/bytes_pack_v1.md	## 9. H2: power against bandwidth	- **H1:** k = 21 per boundary: 7 held-out models × 3 hypotheses (R5). Each fit-set and held-out h uses t at 1 − 0.05 / (2 × 21) = 1 − 0.0011905.	
+rb0-873	18	point if kept, 18 if dropped—so	copy	docs/registrations/bytes_pack_v1.md	## 9. H2: power against bandwidth	3 hypotheses (R5). Each fit-set and held-out h uses t at 1 − 0.05 / (2 × 21) = 1 − 0.0011905. If 8B-8bit is dropped, k = 6 × 3 = 18 (§2; decided by R5's definition of the family, not by data). At the expected sizes h is about 0.1% of the energy and B dominate	
+rb0-874	2	applied; Study 2 registration,	structural				
+rb0-875	10	ation, Section 10); (2) recordin	structural				
+rb0-876	2	Section 10); (2) recording the	structural				
+rb0-877	3	s everywhere; (3) bringing the	structural				
+rb0-878	4	le request"); (4) bringing the	structural				
+rb0-879	five	ith fewer than five kept units in	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	a stratum with fewer than five kept units makes that cell unavailable. A run whose DC-input value is unavailable	
+rb0-880	5	session; and (5) recording con	structural				
+rb0-881	6	ssor rails):* (6) adding the si	structural				
+rb0-882	21	on the October 21 check session'	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	4. The battery term and its allowance were ruled on 21 October from the first check session's data, unblinded,	
+rb0-883	7	plied energy; (7) adding the ba	structural				
+rb0-884	21	led on October 21 after the firs	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	4. The battery term and its allowance were ruled on 21 October from the first check session's data, unblinded,	
+rb0-885	first	r 21 after the first check session;	structural				
+rb0-886	8	heck session; (8) taking the la	structural				
+rb0-887	9	' edges); and (9) giving no DC-	structural				
+rb0-888	two	ng collection, two changes altere	count	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	8. Two rules changed during collection: the last permitted session start moved from 2 to 5 November (27 October;	
+rb0-889	27	: on **October 27**, the last pe	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	8. Two rules changed during collection: the last permitted session start moved from 2 to 5 November (27 October;	
+rb0-890	2	from November 2 to November 5	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	8. Two rules changed during collection: the last permitted session start moved from 2 to 5 November (27 October;	
+rb0-891	5	2 to November 5 (no session ra	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	8. Two rules changed during collection: the last permitted session start moved from 2 to 5 November (27 October;	
+rb0-892	30	after October 30, so no effect)	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	no session ran after 30 October), and the thermal window for pass 2 was shortened on 28 October, after pass 1	
+rb0-893	28	; on **October 28**, round 2's t	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	no session ran after 30 October), and the thermal window for pass 2 was shortened on 28 October, after pass 1	
+rb0-894	2	8**, round 2's thermal excl	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 3a. Sentences of fact the short paper and the full report need	no session ran after 30 October), and the thermal window for pass 2 was shortened on 28 October, after pass 1	
+rb0-895	27	ed (an October 27 timing-only re	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| 27 Oct 2026 | BY-BLIND-1, first read: thermal timing | BYTES registration §11 item 2: clock times kept out of analysis exports, no	
+rb0-896	Llama-3.3-70B-Instruct†	g-only read of Llama-3.3-70B-Instruct† motivated the	name				
+rb0-897	28	and an October 28 timing-only re	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| 28 Oct 2026 | BY-BLIND-1, second read: per-request timing | As the first read | Llama-3.3-70B, pass-1 session | Each science reque	
+rb0-898	Two	read energy). Two extra models r	count	../brief-checks/prereg-audit-fable/AUDIT.md	### 1c. Changed after H in substance (17)	| S15 | Extension models | absent | two extra held-out models in their own family, never in the registered families; both later dropped | owner, 27 Oct (`386e1bbc7`)	
+rb0-899	27	ily on October 27 were later dro	copy	../brief-checks/prereg-audit-fable/AUDIT.md	### 1c. Changed after H in substance (17)	on models | absent | two extra held-out models in their own family, never in the registered families; both later dropped | owner, 27 Oct (`386e1bbc7`) | no | no effect on the registered result |	
+rb0-900	21	of the October 21 or October 23	copy	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-	
+rb0-901	23	21 or October 23 runs enters an	copy	../brief-checks/prereg-audit-sol/AUDIT.md	### Both manuscripts	2. On 21 October H measured all ten models on the registered workload, including held-outs, and on 23 October BY-H2 measured three held-outs with alternating references. Both were non-claim and used no hidden offsets. Their energ	
+rb0-902	25	ons (**October 25–30**), hashed	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| BYTES, 25 to 30 October 2026 | The scheduled loop program, under its BYTES configuration. | An activation loaded the loop for pass 1 on 2	
+rb0-903	30	(**October 25–30**), hashed and	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| BYTES, 25 to 30 October 2026 | The scheduled loop program, under its BYTES configuration. | An activation loaded the loop for pass 1 on 25 Octo	
+rb0-904	12	on **November 12**, before rele	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	12 November 2026 the predictions and the stage-1 summaries were committed	
+rb0-905	3	on **December 3**. A post hoc	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	the stage-2 release record was pushed on 3 December 2026	
+rb0-906	2	ation of Table 2's verdicts and	structural				
+rb0-907	8	ent), with the 8-bit model drop	copy	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	MoE answers under the October 20 definitions (DC input from the meter alone; the 8-bit model	
+rb0-908	11	ly on December 11, 2026, before	copy	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	dropped) was specified and committed publicly on December 11, 2026, before the analysis lead	
+rb0-909	2026	n December 11, 2026, before the re	copy	../neon-steel/LEAD-REVIEW-r3.md	## B. The pre-registration account (binding; lines 80, 130, and the daggers at 74 and 82)	dropped) was specified and committed publicly on December 11, 2026, before the analysis lead	
+rb0-910	8.3	eport, Section 8.3, points to ful	structural				
+rb0-911	J.3	port, Appendix J.3, where its out	structural				
+rb0-912	2	heck (Sections 2, 5).** The tes	structural				
+rb0-913	5	k (Sections 2, 5).** The test m	structural				
+rb0-914	M3 Max	ne is an Apple M3 Max laptop (Mac15,	name				
+rb0-915	Mac15,9	M3 Max laptop (Mac15,9, 128 GB unifie	name				
+rb0-916	128	ptop (Mac15,9, 128 GB unified mem	copy	docs/paper/paper1/paper1.md	### 3.1 The machine, the sampler and the measurement boundary	All measurements use one Apple M3 Max laptop (model identifier Mac15,9, 128 GB of unified memory) on its 140 W	
+rb0-917	140	nified memory, 140 W adapter, dis	copy	docs/paper/paper1/paper1.md	### 3.1 The machine, the sampler and the measurement boundary	All measurements use one Apple M3 Max laptop (model identifier Mac15,9, 128 GB of unified memory) on its 140 W	
+rb0-918	25G83	primary macOS 25G83). `powermetric	name				
+rb0-919	100	rics` requests 100 ms records and	copy	docs/paper/paper1/paper1.md	### 3.1 The machine, the sampler and the measurement boundary	asked for one record every 100 ms	
+rb0-920	50	meter logs at 50 Hz (20 ms); th	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	record every 100 ms requested; records arrive somewhat more slowly, each with its own support (Section 3.1). | The device reports 50 samples per second (one per 20 ms); the host polls every 200 ms by default, and each stream header records the poll period used	
+rb0-921	20	logs at 50 Hz (20 ms); the meter	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	records arrive somewhat more slowly, each with its own support (Section 3.1). | The device reports 50 samples per second (one per 20 ms); the host polls every 200 ms by default, and each stream header records the poll period used. A reporting cadence is not a	
+rb0-922	22	tural bound of 22 to 25 ms, and	copy	docs/paper/paper1/paper1.md	## Appendix C. Fixed disclosure sentences	its structural bound is one sample period plus the poll round trip, 22 to 25 ms on the recorded 50 SPS	
+rb0-923	25	bound of 22 to 25 ms, and Study	copy	docs/paper/paper1/paper1.md	## Appendix C. Fixed disclosure sentences	its structural bound is one sample period plus the poll round trip, 22 to 25 ms on the recorded 50 SPS	
+rb0-924	2	ms, and Study 2's edge allowan	structural				
+rb0-925	10	report, Tables 10, 14, 16). Each	structural				
+rb0-926	14	rt, Tables 10, 14, 16). Each run	structural				
+rb0-927	16	Tables 10, 14, 16). Each run's ~	structural				
+rb0-928	75	). Each run's ~75 s idle baselin	copy	docs/paper/paper1/paper1.md	### F.6 A run and its phases in full (Section 4.1)	sampler records the quiet machine for a fixed number of records (576, about 75 s); **idle admission**, a set of	
+rb0-929	576	baseline spans 576 records. Acros	copy	docs/paper/paper1/paper1.md	### F.6 A run and its phases in full (Section 4.1)	sampler records the quiet machine for a fixed number of records (576, about 75 s); **idle admission**, a set of	
+rb0-930	37	ecords. Across 37 runs of an ear	count	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	each of the 37 measured	
+rb0-931	127.0	hs ranged from 127.0 to 131.7 ms wi	copy	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	runs, the mean record length was 127.0–131.7 ms (median 128.9 ms; recomputed by this author from the records'	
+rb0-932	131.7	from 127.0 to 131.7 ms with a medi	copy	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	runs, the mean record length was 127.0–131.7 ms (median 128.9 ms; recomputed by this author from the records'	
+rb0-933	128.9	th a median of 128.9 ms across the	copy	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	(median 128.9 ms; recomputed by this author	
+rb0-934	37	ms across the 37 run means (pro	count	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	each of the 37 measured	
+rb0-935	4.2	eport, Section 4.2, Appendix F.7)	structural				
+rb0-936	F.7	4.2, Appendix F.7). Because $E_{	structural				
+rb0-937	three	{\mathrm{rem}}$ combines three uncalibrated sources (ca	count				enumerated: meter; battery gauge; rail estimates
+rb0-938	three	rrors from all three sources. A con	count				enumerated: meter; battery gauge; rail estimates
+rb0-939	2	es every Study 2 processor-rail	structural				
+rb0-940	one	d on more than one sensor's scale	count				enumerated: one sensor
+rb0-941	16	cale (full report, Table 16, Appendix I.3).	structural				
+rb0-942	I.3	or's scale (full report, Table 16, Appendix I.3).	structural				
+rb0-943	2	In Study 2, a least-squar	structural				
+rb0-944	10	eliveries per ~10 s bin maps 20	copy	docs/paper/paper1/paper1-short.md	### 3.2 Power path and measured quantities	stant power assumed within each record (Section 4.1) | Polled every 200 ms; least-squares line through least-delayed arrival per ~10 s bin maps meter clock to laptop clock; constant internal delay unknown | Modeled as up to 2 s plus largest poll interval late,	
+rb0-945	20	~10 s bin maps 20 ms USB-C meter	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	The device reports 50 samples per second (one per 20 ms)	
+rb0-946	20	residual plus 20 ms). The batte	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	is the meter's 20 ms sample interval.	
+rb0-947	200	(polled every 200 ms, updating r	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	Both keys are read at each meter poll, every 200 ms by default	
+rb0-948	1	roughly every 1 s) is modeled	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	The laptop publishes battery readings about once a second, each averaging the second before, and a poll sees	
+rb0-949	2	deled as up to 2 s plus largest	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	up to τ_b = 2 s plus the largest poll interval late, never early	
+rb0-950	16	them (full report, Table 16, Appendix I.3).	structural				
+rb0-951	I.3	thout them (full report, Table 16, Appendix I.3).	structural				
+rb0-952	1	For Study 1's processor-sh	structural				
+rb0-953	zero	ttery draw was zero in all three p	copy	configs/campaigns/v5_claim_25g83/analysis_plan_block5.md	### 8.2 Whole-machine cross-check (registered descriptive analysis; never a claim number)	when a B0AC read inside the member's measured request is not zero	
+rb0-954	three	as zero in all three primary sessio	count	docs/paper/paper1/paper1.md	### G.6 Blinding and release in full (Section 5.6)	the three analysed sessions' harvest records	
+rb0-955	three	on because all three tripped a sepa	count	docs/paper/paper1/paper1.md	### G.6 Blinding and release in full (Section 5.6)	the three analysed sessions' harvest records	
+rb0-956	one	ped a separate one-second ratio c	count	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	k's sessions, divides mean PDTR by mean meter power in each 1 s interval that has a PDTR reading and at least 1 W of meter power, and fires when the m	
+rb0-957	22	d). An October 22 post-collectio	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	ls were at idle power, where a roughly constant offset between the two readings dominates the ratio. A corrected form, adopted on 22 October 2026, before the primary release of 8 November 2026 (Section 5.8), fits a straight line of mean PDTR against mean meter	
+rb0-958	20	ost-collection 20 s slope check	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	ne of mean PDTR against mean meter power over the 20 s intervals that have a PDTR reading and more than half of their expected meter samples	
+rb0-959	twelve	ts band across twelve sessions inclu	count	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	to the intercept, and fires when the slope lies outside 0.951364 to 0.984889 (the mean ± 5 standard deviations of that slope over twelve sessions, the primary block's three among them; an engineering margin, not a confidence interval) or when the gain is not c	
+rb0-960	three	ncluding those three (not an indepe	count	docs/paper/paper1/paper1.md	### G.6 Blinding and release in full (Section 5.6)	the three analysed sessions' harvest records	
+rb0-961	0.966	slopes were **0.966 to 0.971**, sh	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	ch a 5% gain fault would carry a slope at the center of that band past its nearer edge; on the same three sessions the slopes are 0.966 to 0.971 and it does not fire. Neither input to that comparison is used as a calibrated reference in this study, so the flag	
+rb0-962	0.971	ere **0.966 to 0.971**, showing con	copy	docs/paper/paper1/paper1.md	### F.2 The DC-input boundary in full (Section 3.2)	ain fault would carry a slope at the center of that band past its nearer edge; on the same three sessions the slopes are 0.966 to 0.971 and it does not fire. Neither input to that comparison is used as a calibrated reference in this study, so the flag can expo	
+rb0-963	3.4	eport, Section 3.4, Table 16).	structural				
+rb0-964	16	ion 3.4, Table 16).	structural				
+rb0-965	2	atus (Sections 2, 5).** Before	structural				
+rb0-966	5	s (Sections 2, 5).** Before Stu	structural				
+rb0-967	2	* Before Study 2 release, a sin	structural				
+rb0-968	32	k read a known 32 MiB volume on	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	With matched 32 MiB dispatches	
+rb0-969	106	ted addresses (106 to 116 GB/s),	copy	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	dispatch reads at 106 to 116 GB/s	
+rb0-970	116	resses (106 to 116 GB/s), dividin	copy	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	dispatch reads at 106 to 116 GB/s	
+rb0-971	four	ad volume. All four intervals ($\p	count				enumerated: GPU; processor; DC input; remainder
+rb0-972	half	tered interval half-width) lay abo	count	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	of logical bytes, was 0.0092 ± 0.0021 at the rails, 0.00879 ± 0.00010 on the GPU rail, 0.0389 ± 0.0072 at	
+rb0-973	zero	dth) lay above zero: **0.00879 $\p	copy	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	RESOLVED (the whole interval lies above zero)	
+rb0-974	0.00879	above zero: **0.00879 $\pm$ 0.00010*	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	0.00879 ± 0.00010 on the GPU rail	
+rb0-975	0.00010	*0.00879 $\pm$ 0.00010** (GPU rail),	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	0.00879 ± 0.00010 on the GPU rail	
+rb0-976	0.0092	(GPU rail), **0.0092 $\pm$ 0.0021**	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	0.0092 ± 0.0021 at the rails	
+rb0-977	0.0021	**0.0092 $\pm$ 0.0021** (processor r	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	0.0092 ± 0.0021 at the rails	
+rb0-978	0.0389	ssor rails), **0.0389 $\pm$ 0.0072**	copy	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	of logical bytes, was 0.0092 ± 0.0021 at the rails, 0.00879 ± 0.00010 on the GPU rail, 0.0389 ± 0.0072 at	
+rb0-979	0.0072	**0.0389 $\pm$ 0.0072** (DC input),	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	0.0389 ± 0.0072 at the DC input	
+rb0-980	0.0296	input), and **0.0296 $\pm$ 0.0084 J	copy	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	the DC input and 0.0296 ± 0.0084 for the rest. The rails, the GPU rail and the rest were each classed	
+rb0-981	0.0084	**0.0296 $\pm$ 0.0084 J/GB** (remain	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	0.0296 ± 0.0084 for the rest	
+rb0-982	0.0296	he remainder (`0.0296` of `0.0389 J/	copy	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	the DC input and 0.0296 ± 0.0084 for the rest. The rails, the GPU rail and the rest were each classed	
+rb0-983	0.0389	(`0.0296` of `0.0389 J/GB`; no inte	copy	docs/paper/paper1/paper1.md	### F.3 The known-bytes stream test in full (Section 3.3)	of logical bytes, was 0.0092 ± 0.0021 at the rails, 0.00879 ± 0.00010 on the GPU rail, 0.0389 ± 0.0072 at	
+rb0-984	two	was known, and two post-data text	count	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| 31 Oct 2026 | Two corrections to the rule's text, after the data | The rule as run | How the known-bytes outcome is read | The outcome, at the cold science gate | Disposed by the lead on 31 Oct; entered as the rule's Part B, dated and labelled post-outcome, on 11 Nov (`5bbc07c65`, 00:24 PST) | The result as run stands. The rule's literal lag count for the baseline variance estimator prints beside it, with every class unchanged; the GPU edge bound becomes the larger of the rails and GPU-rail envelopes, which the harvest already used (Section 3.3) |	
+rb0-985	3.3	eport, Section 3.3, Appendix F.3)	structural				
+rb0-986	F.3	3.3, Appendix F.3). On Study 1's	structural				
+rb0-987	1	F.3). On Study 1's pulse-to-inf	structural				
+rb0-988	5	check (Section 5, Limitation 2)	structural				
+rb0-989	2	5, Limitation 2): {{COPY: N1-F	structural				
+rb0-990	2	**Study 2 workload, pilo	structural				
+rb0-991	4	icity (Section 4).** From Octob	structural				
+rb0-992	14	* From October 14 pre-study timi	copy	../brief-checks/prereg-audit-sol/AUDIT.md	## Chronology and public timestamp	- The 14 October design pilot used no power capture. “Before BYTES power” here refers to the Study 2 protocol and workload. Study 1 had	
+rb0-993	2	fore any Study 2 workload power	structural				
+rb0-994	2	ffer by only **2% to 9%**, wher	copy	docs/registrations/bytes_pack_v1.md	line 27	n the pilot column, JouleWise-data branch `claude/bytes-design-opus`). On dense models the hypotheses' predictions differ by only 2 to 9% (R5), so dense held-out models test whether a line stays straight over the bytes range, not which hypothesis is right; thi	
+rb0-995	9	y only **2% to 9%**, whereas on	copy	docs/registrations/bytes_pack_v1.md	line 27	pilot column, JouleWise-data branch `claude/bytes-design-opus`). On dense models the hypotheses' predictions differ by only 2 to 9% (R5), so dense held-out models test whether a line stays straight over the bytes range, not which hypothesis is right; this is	
+rb0-996	three	whereas on the three MoE models siz	count	docs/registrations/bytes_pack_v1.md	line 27	eight blocks for each token, so they read far fewer bytes per token than they hold. That is what separates the hypotheses: on the three MoE models (30B-A3B, Next-80B, Qwen3.5-122B) the resident hypothesis's prediction is 8.42, 19.43 and 12.20 times the bytes h	
+rb0-997	8.42	ory predicts **8.42, 19.43, and 12	copy	docs/registrations/bytes_pack_v1.md	line 27	what separates the hypotheses: on the three MoE models (30B-A3B, Next-80B, Qwen3.5-122B) the resident hypothesis's prediction is 8.42, 19.43 and 12.20 times the bytes hypothesis's, and the time hypothesis's 1.68, 2.22 and 1.39 times (the ruling's preamble, "M	
+rb0-998	19.43	edicts **8.42, 19.43, and 12.20 tim	copy	docs/registrations/bytes_pack_v1.md	line 27	separates the hypotheses: on the three MoE models (30B-A3B, Next-80B, Qwen3.5-122B) the resident hypothesis's prediction is 8.42, 19.43 and 12.20 times the bytes hypothesis's, and the time hypothesis's 1.68, 2.22 and 1.39 times (the ruling's preamble, "MoE spl	
+rb0-999	12.20	42, 19.43, and 12.20 times** active	copy	docs/registrations/bytes_pack_v1.md	line 27	the hypotheses: on the three MoE models (30B-A3B, Next-80B, Qwen3.5-122B) the resident hypothesis's prediction is 8.42, 19.43 and 12.20 times the bytes hypothesis's, and the time hypothesis's 1.68, 2.22 and 1.39 times (the ruling's preamble, "MoE splits reside	
+rb1-000	1.68	ime predicts **1.68, 2.22, and 1.3	copy	docs/registrations/bytes_pack_v1.md	line 27	en3.5-122B) the resident hypothesis's prediction is 8.42, 19.43 and 12.20 times the bytes hypothesis's, and the time hypothesis's 1.68, 2.22 and 1.39 times (the ruling's preamble, "MoE splits resident/bytes" and "time/bytes": the lead's re-execution of the des	
+rb1-001	2.22	edicts **1.68, 2.22, and 1.39 time	copy	docs/registrations/bytes_pack_v1.md	line 27	122B) the resident hypothesis's prediction is 8.42, 19.43 and 12.20 times the bytes hypothesis's, and the time hypothesis's 1.68, 2.22 and 1.39 times (the ruling's preamble, "MoE splits resident/bytes" and "time/bytes": the lead's re-execution of the design se	
+rb1-002	1.39	.68, 2.22, and 1.39 times** it (St	copy	docs/registrations/bytes_pack_v1.md	line 27	resident hypothesis's prediction is 8.42, 19.43 and 12.20 times the bytes hypothesis's, and the time hypothesis's 1.68, 2.22 and 1.39 times (the ruling's preamble, "MoE splits resident/bytes" and "time/bytes": the lead's re-execution of the design seats' `cal	
+rb1-003	2	es** it (Study 2 registration,	structural				
+rb1-004	1	ation, Section 1). Study 2's 8-	structural				
+rb1-005	2	tion 1). Study 2's 8-bit Qwen3-	structural				
+rb1-006	8	1). Study 2's 8-bit Qwen3-	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-8B, 8-bit | dense | 8.381 | 8.703 |	
+rb1-007	Qwen3-8B	tudy 2's 8-bit Qwen3-8B keeps 8B's arc	name				
+rb1-008	8B	keeps 8B's architecture	name				
+rb1-009	double	ure at roughly double its active byt	count	docs/paper/paper1/paper1.md	### I.6 The exploratory analyses of Part 2 (Section 7.5)	the same architecture with about twice its bytes per token (Section 7.2). Table [P1-QUANT-PAIR] sets the two	
+rb1-010	4	per pass, near 4-bit 1	copy	docs/paper/paper1/paper1.md	### 7.2 Design	| held out, dense | Qwen3-14B, 4-bit | dense | 8.248 | 8.308 |	
+rb1-011	14B	ss, near 4-bit 14B, testing forma	name				
+rb1-012	I.2	rt, Appendices I.2, I.6). On ever	structural				
+rb1-013	I.6	ppendices I.2, I.6). On every mea	structural				
+rb1-014	1	alone by $\max(1, E/E_{\mathrm{	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	scale = max(1, E/E_ref, T/T_ref) on every boundary.	
+rb1-015	I.3	port, Appendix I.3). Three docume	structural				
+rb1-016	Three	Appendix I.3). Three documented inc	count				enumerated: precommitment timing exposure; release comparator stop; early clock mapping
+rb1-017	8.3	er (full report, Section 8.3, Appendix J.3): pre-comm	structural				
+rb1-018	J.3	8.3, Appendix J.3): pre-commitme	structural				
+rb1-019	Llama-3.3-70B-Instruct†	-only reads of Llama-3.3-70B-Instruct† (October 27 mo	name				
+rb1-020	27	ruct† (October 27 motivating rou	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| 27 Oct 2026 | BY-BLIND-1, first read: thermal timing | BYTES registration §11 item 2: clock times kept out of analysis exports, no	
+rb1-021	2	tivating round 2's thermal wind	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	es (RUN_STATE item 85) | Membership: pass 1 excludes a run for thermal pressure anywhere in its member span (the full hull); pass 2 only from the member's start to its request's end, with the full-hull line printed beside. A point pooling both passes averages	
+rb1-022	28	indow, October 28 checking its s	copy	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	| 28 Oct 2026 | BY-BLIND-1, second read: per-request timing | As the first read | Llama-3.3-70B, pass-1 session | Each science reque	
+rb1-023	six	halt exposing six software defec	copy	docs/paper/paper1/paper1.md	### 8.3 Failures and lessons	attributed every row to one of six defects	
+rb1-024	2026	and an August 2026 equal-clock-ra	copy	docs/paper/paper1/paper1.md	### 8.3 Failures and lessons	A consult in August 2026 found the difference larger than the anchor margins	
+rb1-025	Two	Two further caveat	count				enumerated: time and energy; remainder
+rb1-026	2	qualify Table 2 and Figure 3.	structural				
+rb1-027	3	e 2 and Figure 3. First, decode	structural				
+rb1-028	First	and Figure 3. First, decode time $	structural				
+rb1-029	zero	e allows a non-zero intercept, so	count	../neon-steel/LEAD-REVIEW-r3.md	## A. Science corrections (binding)	the fitted line allows a non-zero intercept. So a `time` verdict says energy per pass	
+rb1-030	Second	gnores $\tau$. Second, because remai	structural				
+rb1-031	three	run, where all three fit models hav	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	to the three fit-set points. Its **prediction interval** at a held-out model is the range of predictions from	
+rb1-032	three	largest of the three by constructio	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	**Boundaries.** BYTES reports energy at three boundaries: the **processor rails** of Part 1, **DC input** (battery-adjusted),	
+rb1-033	three	-predicted all three MoE models (ne	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	**Boundaries.** BYTES reports energy at three boundaries: the **processor rails** of Part 1, **DC input** (battery-adjusted),	
+rb1-034	0.05	ation stated a 0.05 Study 2-wide b	copy	docs/paper/paper1/paper1.md	### 7.3 Analysis	*familywise** (the chance of any false statement in the family at most 0.05) by **Bonferroni** (each of the k statements at level 0.05 / k) within the pack, as DIFFICULTY does (R5).”	
+rb1-035	2	d a 0.05 Study 2-wide bound, wh	structural				
+rb1-036	three	y: each of the three measurement po	count	docs/paper/paper1/paper1.md	### I.2 Design in full (Section 7.2)	**Boundaries.** BYTES reports energy at three boundaries: the **processor rails** of Part 1, **DC input** (battery-adjusted),	
+rb1-037	two	ts contributes two families—the 2	count				enumerated: consistency checks; primary H2 intervals
+rb1-038	21	o families—the 21 consistency ch	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	or answer (`H1 requires complete fit cells`; branch 6.5.F1) | False exclusions only: at one boundary, the chance that any of its 21 checks excludes a line that is exact at the models' fixed predictor values. A wrong line can still overlap and turn a word into	
+rb1-039	H1	nst the lines (H1) and the secon	name				
+rb1-040	second	s (H1) and the second hypothesis's (	structural				
+rb1-041	H2	hypothesis's (H2) registered co	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	| H2 primary intervals | Each coefficient, ε (simple), ε and ρ (resident-extended), tier ε and ρ and, at the rest, ε_rest and λ, and	
+rb1-042	9	ion intervals (9 at rails,	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	ndary | HC3 standard error × t at 1 − 0.05/(2k), with its fit's n − p degrees of freedom. k counts the primary intervals emitted: 9 at the rails and DC input and 11 at the rest with every model and fit, fewer when a fit refuses or a non-tier model has no point	
+rb1-043	9	at rails, 9 at DC input, 1	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	ndary | HC3 standard error × t at 1 − 0.05/(2k), with its fit's n − p degrees of freedom. k counts the primary intervals emitted: 9 at the rails and DC input and 11 at the rest with every model and fit, fewer when a fit refuses or a non-tier model has no point	
+rb1-044	11	9 at DC input, 11 at the remaind	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	t 1 − 0.05/(2k), with its fit's n − p degrees of freedom. k counts the primary intervals emitted: 9 at the rails and DC input and 11 at the rest with every model and fit, fewer when a fit refuses or a non-tier model has no point. P₀ and c are printed and not c	
+rb1-045	six	counts)—giving six 0.05 allocatio	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	ecks and each boundary's H2 intervals are therefore a separate family at 0.05. On the primary selection and gross basis there are six, and the union bound across them is 0.30, not the 0.05 that the registered sentence states. This paper claims no pack-wide fam	
+rb1-046	0.05	ts)—giving six 0.05 allocations an	copy	docs/paper/paper1/paper1.md	### 7.3 Analysis	separate family at 0.05. On the primary selection and gross basis there are six, and the union bound across them is 0.30, not the 0.05 that the registered sentence states. This paper claims no pack-wide familywise guarantee across H1, H2 and boundaries; Table	
+rb1-047	0.30	ion bound of **0.30** under the fa	copy	docs/paper/paper1/paper1.md	### 7.3 Analysis	e therefore a separate family at 0.05. On the primary selection and gross basis there are six, and the union bound across them is 0.30, not the 0.05 that the registered sentence states. This paper claims no pack-wide familywise guarantee across H1, H2 and boun	
+rb1-048	H1	pplies only to H1; no verdict wo	name				
+rb1-049	15	report, Table 15, Appendix I.5)	structural				
+rb1-050	I.5	e 15, Appendix I.5). {{PICK: S7-P	structural				
+rb1-051	2	y across Study 2 (full report,	structural				
+rb1-052	7.5	eport, Section 7.5), the MoE-answ	structural				
+rb1-053	2	y across Study 2 was specified	structural				
+rb1-054	7.5	eport, Section 7.5). {{END}}	structural				
+rb1-055	5	done (Section 5).** AI agents	structural				
+rb1-056	one	lusion), under one human setting	count	docs/paper/paper1/paper1.md	## 8. Research automation: controls, and where they failed	This study was designed, implemented, collected, reviewed and drafted by AI agents working under one human researcher, who set the research direction, the methodological requirements and the process policy. Some controls were mechanical: digests fixed what a session read, a census of agent processes stopped or paused collection, the BYTES lines were committed under a timing kept by a third party, and two computations were compared under bars fixed blind. Others were rules that agents followed, custody on the analysis laptop among them. Appendix J gives how the work was organised, the integrity controls and every documented failure in full.	
+rb1-057	2026	s from October 2026; research-desi	copy	configs/campaigns/v5_claim_25g83/analysis_plan_block5.md	### 2.4 A lost midpoint reference: `neg8.midpoint_lost`	*Rule* (NEG-8 cold ruling of 2026-10-07, decision 2, made operational by orchestrator ruling Q11 of 2026-10-07,	
+rb1-058	10	gated November 10 to an AI resea	copy	docs/paper/paper1/paper1.md	## Declaration of AI use	approved the unsealing of the primary block, and from 10 November 2026 delegated research-design and paper-bound	
+rb1-059	2	e, timed Study 2's commitment o	structural				
+rb1-060	second	ithmetic via a second program; analy	structural				
+rb1-061	three	prose neutral (three documented inc	count				enumerated: precommitment timing exposure; release comparator stop; early clock mapping
+rb1-062	8.3	ve; full report, Section 8.3, Appendix J.3).	structural				
+rb1-063	J.3	r above; full report, Section 8.3, Appendix J.3).	structural				
+rb1-064	2	tau$):** Study 2 predictors fro	structural				
+rb1-065	one	xpert weights, one embedding row,	count	docs/paper/paper1/paper1.md	### 7.2 Design	one embedding row, the whole output layer, k/E of the routed expert weights and any shared experts, plus the KV	
+rb1-066	512	ion divided by 512 ($\tau$). Neit	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	τ = T/512, mean decode power P̄ = E/T and effective bandwidth BW = b × 512/T.	
+rb1-067	1	und in a Study 1 cell (not adde	structural				
+rb1-068	2	original-and-$2^n$-corner maxi	copy	docs/paper/paper1/paper1.md	### D.4 Detection floor: corner enumeration, small-sample guard and example	found over all 2ⁿ corners of the box of values	
+rb1-069	5	sample guard ($5 \le n < 10$ ke	copy	docs/paper/paper1/paper1.md	### F.9 The detection floor in full (Section 4.5)	g(n) = √(9/(n − 1)), which is undefined below five (Appendix D.4).	
+rb1-070	10	rd ($5 \le n < 10$ kept units),	copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	udes its small-sample guard where n < 10, followed by the floor session's whole gross drift allowance; the floor-gate colum	
+rb1-071	one	hrm{cm}}$ uses one shared sign ac	count	docs/paper/paper1/paper1.md	### F.10 The dominance ratio in full (Section 4.6)	uncertainty with its own sign, over every sign combination. R_cm retains one shared sign for scalar energy	
+rb1-072	32	paring matched 32 MiB GPU reads	copy	docs/paper/paper1/paper1.md	### 3.3 The known-bytes stream test	With matched 32 MiB dispatches	
+rb1-073	2	** Joint Study 2 label across t	structural				
+rb1-074	three	bel across the three MoE models per	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	resident line is inconsistent on all three with its prediction interval above the measurement each time,	
+rb1-075	one	able interval (one surviving coll	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	surviving pass, labelled *one pass*, when one pass of a model refuses or its withheld file is missing; a model with	
+rb1-076	three	terval for all three); else `reside	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	resident line is inconsistent on all three with its prediction interval above the measurement each time,	
+rb1-077	three	terval for all three); else `mixed`	count	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	**resident** if the bytes line is inconsistent on all three with its prediction interval below the measurement	
+rb1-078	One	m{rails}}$):** One `powermetrics`	count	docs/paper/paper1/paper1.md	### 3.1 The machine, the sampler and the measurement boundary	The power sampler is macOS `powermetrics`, asked for one record every 100 ms. Each **power record** states the	
+rb1-079	100	-engine power (100 ms requested;	copy	docs/paper/paper1/paper1.md	### 3.1 The machine, the sampler and the measurement boundary	asked for one record every 100 ms	
+rb1-080	128.9	ms requested; 128.9 ms median acro	copy	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	(median 128.9 ms; recomputed by this author	
+rb1-081	37	median across 37 run means of 1	count	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	each of the 37 measured	
+rb1-082	127.0	7 run means of 127.0 to 131.7 ms in	copy	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	runs, the mean record length was 127.0–131.7 ms (median 128.9 ms; recomputed by this author from the records'	
+rb1-083	131.7	ns of 127.0 to 131.7 ms in an earli	copy	configs/campaigns/v5_claim_25g83/registration_block5.md	### 0.2 The machine and the sampler	runs, the mean record length was 127.0–131.7 ms (median 128.9 ms; recomputed by this author from the records'	
+rb1-084	2	x$ across the $2^3 = 8$ endpoin	copy	docs/paper/paper1/paper1-short.md	## 7. Study 2: predicting decode energy across models	**Envelopes, verdicts, and the MoE answer.** Because each fit point is an interval, each predictor yields $2³ = 8$ lines across en	
+rb1-085	3	across the $2^3 = 8$ endpoint-	copy	docs/paper/paper1/paper1-short.md	## 7. Study 2: predicting decode energy across models	**Envelopes, verdicts, and the MoE answer.** Because each fit point is an interval, each predictor yields $2³ = 8$ lines across en	
+rb1-086	8	oss the $2^3 = 8$ endpoint-comb	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	2³ = 8 separate least-squares fits	
+rb1-087	three	fitted to the three dense fit inte	count	docs/paper/paper1/paper1.md	### 7.3 Analysis	with bound terms for each boundary and a systematic bound B. In H1, an ordinary least-squares line per predictor is fitted to the three fit-set points; its envelope at a held-out model is the range of the eight fits through the corners of the fit points' inter	
+rb1-088	one	** Computed by one analysis progr	count	docs/paper/paper1/paper1.md	### 5.8 Release timeline: what could be read, and when	one program produces the value; *first-program-only*, printed by the first program outside the second side's keys	
+rb1-089	1	floors, Table 1's gross USB-C	structural				
+rb1-090	One	t, and quad:** One single run (**	count	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	A **reported cell** is one energy per model and phase, from that model's runs of one workload in one session:	
+rb1-091	one	**repeat**) or one four-run group	count	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	A **reported cell** is one energy per model and phase, from that model's runs of one workload in one session:	
+rb1-092	four	peat**) or one four-run group (**n	count	docs/paper/paper1/paper1.md	### F.8 Reported phase energy and its interval in full (Section 4.3)	A **quad** is four consecutive runs in the order A,	
+rb1-093	1.7B	quad** ordered 1.7B, 8B, 8B,	name				
+rb1-094	8B	ast quad** ordered 1.7B, 8B,	name				
+rb1-095	8B	, 8B, 1.7B); any fa	name				
+rb1-096	1.7B	, 8B, 8B, 1.7B); any failing	name				
+rb1-097	2	er-model Study 2 label per meas	structural				
+rb1-098	two	`unresolved` (two or three), `ne	copy	docs/paper/paper1/paper1.md	### I.3 Analysis in full (Section 7.3)	consistent, `unresolved` when two or more are	
+rb1-099	three	olved` (two or three), `neither` (n	count	docs/paper/paper1/paper1.md	## Abstract	compares three predictors of decode energy per forward pass	
+rb1-100	H1	`missing`, or `H1 requires compl	name				
+rb1-101	1	} Replay Study 1's arithmetic o	structural				
+rb1-102	30	arithmetic on 30 synthetic case	copy	docs/paper/paper1/paper1.md	## Evidence and code availability	Python standard library only) on 30 worked synthetic cases, each with its expected output stated in the test. The	
+rb1-103	python3	tic cases via `python3 -m unittest te	name				
+af-194	0.36		copy	docs/paper/paper1/paper1.md	### 3.4 Whole-machine cross-check	For the two measured models its median was 0.36 to 0.38	
+af-195	0.38		copy	docs/paper/paper1/paper1.md	### 3.4 Whole-machine cross-check	For the two measured models its median was 0.36 to 0.38	
+am-014	40		copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	average 40 W	
+am-016	46		copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	46 ms	
+am-015	100		copy	docs/paper/paper1/figures/fig_p1s_phase_split.svg	text	100 ms: the record's time span	
+in-031	0.975		copy	configs/campaigns/v5_claim_25g83/analysis_plan_block5.md	## 4. Estimator 1: reported phase energy per model and phase (D-179, amended for kept units)	3. **Half-width:** `h = t(0.975, min(n_r, n_b) − 1) × √V`, with exact quantiles t(0.975, 9) = 2.262157162798205,	
+az-092	17.175		copy	docs/paper/paper1/paper1.md	### 7.2 Design	| Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+az-091	1.938		copy	docs/paper/paper1/paper1.md	### 7.2 Design	| Qwen3-30B-A3B, 4-bit | 8 of 128 | 1.938 | 17.175 |	
+az-098	44.844		copy	docs/paper/paper1/paper1.md	### 7.2 Design	| Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+az-097	2.166		copy	docs/paper/paper1/paper1.md	### 7.2 Design	| Qwen3-Next-80B-A3B-Instruct, 4-bit | 10 of 512, plus shared experts | 2.166 | 44.844 |	
+ar-054	8.22		copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 3.41 | 8.22 | 0.973 |	
+ar-055	0.945		copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	7.2288 (6.83 ÷ 0.945), n = 9	
+ar-064	10.18		copy	docs/paper/paper1/paper1.md	### 6.3 Detection floors	| 3.80 | 10.18 | 1.17 |	
+ar-065	0.827		copy	docs/paper/paper1/paper1.md	Table 4. Dominance ratios	8.9029 (7.36 ÷ 0.827), n = 7	
