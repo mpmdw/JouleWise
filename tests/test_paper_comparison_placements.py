@@ -1,4 +1,5 @@
 """Fail-closed proposal agreement; these checks grant no paper fill authority."""
+from functools import lru_cache
 from pathlib import Path
 import re
 import unittest
@@ -11,16 +12,26 @@ RETIRED = (tuple(f"DS-{n:02d}" for n in range(1, 34) if n != 8)
               "PG-07", "PG-08", "OB-01", "OR-01"))
 
 
+@lru_cache(maxsize=256)
+def _cells(line):
+    return tuple(c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1])
+
+
 def check_retired_rows(text):
+    by_id = {}
+    for line in text.splitlines():
+        if line.startswith("| "):
+            key, separator, _ = line.partition(" — ")
+            if separator:
+                by_id.setdefault(key[2:], []).append(line)
     for row_id in RETIRED:
-        rows = [line for line in text.splitlines()
-                if line.startswith(f"| {row_id} — ")]
+        rows = by_id.get(row_id, ())
         if len(rows) != 1:
             raise ValueError(f"{row_id}: missing or duplicate retirement row")
-        cells = re.split(r"(?<!\\)\|", rows[0])[1:-1]
-        if len(cells) != 7 or cells[4].strip() != "RETIRED_FALLBACK":
+        cells = _cells(rows[0])
+        if len(cells) != 7 or cells[4] != "RETIRED_FALLBACK":
             raise ValueError(f"{row_id}: retired row treated as active")
-        if not cells[5].strip().startswith("RETIRED_FALLBACK 2026-09-05 (D-174):"):
+        if not cells[5].startswith("RETIRED_FALLBACK 2026-09-05 (D-174):"):
             raise ValueError(f"{row_id}: dated retirement lost")
 
 
@@ -142,14 +153,13 @@ def parse_table(text, marker, columns):
         raise ValueError("missing or duplicate proposal section")
     body = text.split(start, 1)[1].split(end, 1)[0]
     lines = [line for line in body.splitlines() if line.strip()]
-    cells = lambda line: [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
-    if len(lines) < 3 or tuple(cells(lines[0])) != columns:
+    if len(lines) < 3 or _cells(lines[0]) != columns:
         raise ValueError("proposal table schema mismatch")
-    if cells(lines[1]) != ["---"] * len(columns):
+    if _cells(lines[1]) != ("---",) * len(columns):
         raise ValueError("proposal separator mismatch")
     result = {}
     for line in lines[2:]:
-        values = cells(line)
+        values = _cells(line)
         if len(values) != len(columns) or any(not v for v in values):
             raise ValueError("malformed or empty placement")
         row = dict(zip(columns, values))

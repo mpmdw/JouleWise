@@ -2331,14 +2331,45 @@ class D078R01RegressionTests(unittest.TestCase):
             )
         self.assertIn("environment_admission_missing", reasons)
 
+    _normal_files: tuple[tuple[Path, int, bytes | None], ...] | None = None
+
+    def _normal_measurement(self, root: Path) -> Path:
+        """Reuse one successful mock capture, with a private working copy for each check."""
+        from tests.test_p2038_production_path import P2038ProductionPathTests
+
+        cls = type(self)
+        if cls._normal_files is None:
+            with tempfile.TemporaryDirectory() as tmp:
+                source, summary = P2038ProductionPathTests().run_mode(Path(tmp), "normal")
+                self.assertEqual(summary.status, RunStatus.SUCCEEDED)
+                files = []
+                for path in (source, *sorted(source.rglob("*"))):
+                    self.assertFalse(path.is_symlink())
+                    self.assertTrue(path.is_file() or path.is_dir())
+                    files.append((
+                        path.relative_to(source.parent),
+                        path.stat().st_mode & 0o777,
+                        None if path.is_dir() else path.read_bytes(),
+                    ))
+            cls.addClassCleanup(setattr, cls, "_normal_files", None)
+            cls._normal_files = tuple(files)
+
+        for name, mode, data in cls._normal_files:
+            dest = root / name
+            if data is None:
+                dest.mkdir(parents=True)
+            else:
+                with dest.open("xb") as stream:
+                    stream.write(data)
+            dest.chmod(mode)
+        return root / cls._normal_files[0][0]
+
     def test_current_admission_gap_overlap_and_post_bracket_fail_independently(self) -> None:
         from joulewise.bundle_read import BundleReader
         from joulewise.environment_admission import current_environment_refusals
-        from tests.test_p2038_production_path import P2038ProductionPathTests
 
         with tempfile.TemporaryDirectory() as tmp:
-            bundle, summary = P2038ProductionPathTests().run_mode(Path(tmp), "normal")
-            self.assertEqual(summary.status, RunStatus.SUCCEEDED)
+            bundle = self._normal_measurement(Path(tmp))
             reader = BundleReader(bundle)
             measured_window = reader.measured_window()
             self.assertIsNotNone(measured_window)
@@ -2992,13 +3023,9 @@ class D078R01RegressionTests(unittest.TestCase):
             CLOCK_METHOD_V3,
             SCHEMA_VERSION_V3,
         )
-        from tests.test_p2038_production_path import P2038ProductionPathTests
 
         root = Path(tmp)
-        measurement, source_summary = P2038ProductionPathTests().run_mode(
-            root / "v3-measurement-source", "normal"
-        )
-        self.assertEqual(source_summary.status, RunStatus.SUCCEEDED)
+        measurement = self._normal_measurement(root / "v3-measurement-source")
         source_reader = BundleReader(measurement)
         source_metadata = source_reader.metadata()
         source_window = source_reader.measured_window()

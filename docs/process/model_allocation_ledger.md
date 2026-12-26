@@ -832,3 +832,7 @@ from fewer than 10 seats per (model, role).
 | AR-1225-1 | 12-25 | Opus 5.6 | high | build | 0 | archive finished process records | 10 sets sorted, live readers found and kept | n/a | unknown | unknown | unknown | unknown | [Archive](../ARCHIVE.md#process-records-archive-2026-12-25) |
 | AR-1225-2 | 12-25 | Gemini 4 Neon | xhigh | review | 0 | archive sets and their readers | see PR | unknown | unknown | unknown | unknown | unknown | [Archive](../ARCHIVE.md#process-records-archive-2026-12-25) |
 | AR-1225-3 | 12-25 | Opus 5.6 | high | final code decision | 0 | archive sets, release and tests | see PR | unknown | unknown | unknown | unknown | unknown | [Archive](../ARCHIVE.md#process-records-archive-2026-12-25) |
+| AR-1225-4 | 12-25 | Opus 5.6 | high | build | 0 | website, old test recording, unused code and redundant tests removed (#1132, #1133) | four batches, faults planted for each redundant test | n/a | unknown | unknown | unknown | unknown | [Archive](../ARCHIVE.md) |
+| AR-1225-5 | 12-25 | Gemini 4 Neon | xhigh | review | 0 | #1132 and #1133 | see PRs | unknown | unknown | unknown | unknown | unknown | [Archive](../ARCHIVE.md) |
+| AR-1225-6 | 12-25 | Opus 5.6 | high | final code decision | 0 | #1132 and #1133 | see PRs | unknown | unknown | unknown | unknown | unknown | [Archive](../ARCHIVE.md) |
+| SP-1225-1 | 12-25 | GPT Astra, Opus 5.6 | high | build | 0 | six slow test modules and one flaky timing test | before and after times in the PR | n/a | unknown | unknown | unknown | unknown | see PR |

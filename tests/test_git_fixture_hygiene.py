@@ -10,6 +10,7 @@ from pathlib import Path
 from tests.test_git_fixture_maintenance import (
     MAINTENANCE_ON_EXCEPTIONS,
     _git_init_violations,
+    _may_contain_git_init,
 )
 
 
@@ -33,6 +34,14 @@ class GitFixtureHygieneTests(unittest.TestCase):
             "shell_path": "os.system('/usr/bin/git init -q')",
             "shell_fstring": "os.system(f'git -C {repository} init -q')",
             "shell_sequence": "os.system('git init; git status')",
+            "shell_quoted": """run("g'i't i'ni't")""",
+            "shell_double_quoted": """run('g"i"t i"ni"t')""",
+            "shell_escaped": r"run(r'g\it i\nit')",
+            "shell_punctuation": "run('/usr/bin/git;init')",
+            "shell_comment": r"run('git# comment\ninit')",
+            "shell_interpolation": """run(f"{base}/git {opts} init")""",
+            "nested_formatted_call": """emit(f"{run('in' + 'it')}")""",
+            "format_spec_literal": "values = [f'{value:init}']",
             "wrapper": "execute(repository, 'init', '-q')",
             "wrapper_argv": "execute(repository, ['init', '-q'])",
             "subcommand_alias": "verb = 'init'\nexecute(repository, verb)",
@@ -44,6 +53,7 @@ class GitFixtureHygieneTests(unittest.TestCase):
 
     def test_constant_concatenation_cannot_bypass_census(self) -> None:
         sources = {
+            "right_nested": "run('i' + ('n' + 'it'))",
             "string_in_argv": "cmd = ['git', 'in' + 'it']; subprocess.run(cmd)",
             "shell_string": "cmd = 'git ' + 'in' + 'it'; subprocess.run(cmd, shell=True)",
             "list": "cmd = ['git'] + ['in' + 'it']; subprocess.run(cmd)",
@@ -82,6 +92,14 @@ class GitFixtureHygieneTests(unittest.TestCase):
             "def fixture(repository):\n"
             "    initialize(repository, '-q')\n"
         ), {})
+
+    def test_no_candidate_needs_no_argument_resolution(self) -> None:
+        tree = ast.parse("run('git status')\nlabel = 'initial'")
+        self.assertFalse(_may_contain_git_init(tree))
+
+    def test_unused_long_literal_sum_is_not_evaluated(self) -> None:
+        source = "unused = " + " + ".join(["'x'"] * 1200)
+        self.assertEqual(self._scan(source), {})
 
     def test_alias_cycles_terminate(self) -> None:
         self.assertEqual(self._scan("a = b\nb = a\nrun(a)\n"), {})
