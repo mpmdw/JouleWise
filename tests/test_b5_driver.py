@@ -1014,8 +1014,8 @@ class UnitTests(unittest.TestCase):
             self.assertEqual("final", decision["refused_at"])
 
     def test_production_arm_keeps_continuation_refusal_identity(self):
-        # CI loads the next test module in the same worker. Start a fresh
-        # interpreter so the arm test is first to import the continuation code.
+        # Each arm test must be the first to import the continuation code.
+        # Running the two together would let the first hide a leak in the second.
         script = """
 import sys
 import unittest
@@ -1023,22 +1023,29 @@ import unittest
 case = unittest.TestCase()
 module = "joulewise.calibration_epoch_continuation"
 case.assertNotIn(module, sys.modules)
-suite = unittest.defaultTestLoader.loadTestsFromName(
-    "tests.test_b5_driver.UnitTests.test_production_arm_adapter_reads_lane_l1_results_conservatively"
-)
-case.assertTrue(unittest.TextTestRunner().run(suite).wasSuccessful())
+suite = unittest.defaultTestLoader.loadTestsFromName(sys.argv[1])
+result = unittest.TextTestRunner().run(suite)
+case.assertTrue(result.wasSuccessful())
+case.assertEqual(result.testsRun, 1)
+case.assertFalse(result.skipped)
 
 from tests import test_epoch_continuation as epoch
 
 case.assertIs(epoch.continuation, sys.modules[module])
+case.assertIs(epoch.bracket.EPOCH_CONTINUATION_REGISTRY, epoch.continuation.EPOCH_CONTINUATION_REGISTRY)
 with case.assertRaisesRegex(epoch.continuation.ContinuationRefusal, "synthetic refusal"):
     epoch.issuer._refuse(True, "synthetic refusal")
 """
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", script], cwd=REPO_ROOT,
-            capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
+        for first in (
+            "tests.test_b5_driver.UnitTests.test_production_arm_adapter_reads_lane_l1_results_conservatively",
+            "tests.hazards.test_arm_identity.ProductionArmEpochSeamTests.test_repository_acceptance_yields_its_identity_epoch",
+        ):
+            with self.subTest(first=first):
+                result = subprocess.run(
+                    [sys.executable, "-B", "-c", script, first], cwd=REPO_ROOT,
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_the_windows_own_sizing_wins_over_copied_threshold_values(self):
         # Review finding (L2 thresholds): a disk.planned_bytes or clock.t_stream_max_s

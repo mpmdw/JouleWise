@@ -127,6 +127,23 @@ All 36 tests passed on both versions through the worker. They also passed
 in forward and reverse order with a deliberately stale adapter attribute.
 The runtime, builder and frozen sources are unchanged.
 
+The [second run](https://github.com/mpmdw/JouleWise/actions/runs/51887053384)
+exposed a separate instance of the same problem. Shard 21 ran the arm
+identity fixture before the epoch continuation tests. Restoring all of
+`sys.modules` after the first fixture left two different calibration
+registries. The 68 continuation tests reported eight failures and nine
+errors. The reducer passed on the same worker.
+
+Only the arm configuration constructor and runner are mocked now. The
+test checks that the driver passed the constructed configuration to the
+runner exactly once. The existing fresh-interpreter regression runs each
+of the two arm fixtures first in a separate process, then checks both
+the continuation exception and the registry identity. The new check
+failed with the old mock and passed with the replacement on Python 3.13
+and 3.14. Both versions passed the seven arm and 68 continuation tests
+in both module orders without skips. All these tests use synthetic
+inputs or the checked-in acceptance file. No live arm command runs.
+
 ## Updating the Arm schedule
 
 The [first PR run](https://github.com/mpmdw/JouleWise/actions/runs/51886073120)
