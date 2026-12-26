@@ -52,6 +52,9 @@ def frozen_digests():
                       ("sealed_inventory.json", "inventory_sha256"), ("flag_catalog.json", "catalog_sha256"),
                       ("identity_pins.json", "identity_pins_sha256"), ("sizing_b5.json", "sizing_sha256")):
         digests[SEALED_DIR + name] = pins.sealed[key]
+    for number, subject in ((2, "sources"), (3, "trigger")):
+        path = f"docs/process_traces/2026-10-block5/{subject}-erratum/ERRATUM.md"
+        digests[path] = pins.sealed[f"erratum_{number}_sha256"]
     return digests
 
 

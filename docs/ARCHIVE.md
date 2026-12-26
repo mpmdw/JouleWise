@@ -2,10 +2,9 @@
 
 ## Unused source, 2026-12-25
 
-These left `main` in the wide cleanup, with their tests. Every file is at commit
-`bb9b283ca`; read one with `git show bb9b283ca:<path>`. The registry was trimmed once more before
-it left, so its last version is at `016fad709`. The groups below name the
-main files; PR #1133 lists every one.
+The [diff for #1133](https://github.com/mpmdw/JouleWise/pull/1133/files) lists all the
+removed files. Retrieve a file with `git show bb9b283ca:<path>`. For the last
+version of the digest registry, use `016fad709`. The main groups follow.
 
 - Block 6 R12 rehearsal rig: `scripts/b6_r12_*` (except `b6_r12_verify.py`, which
   `scripts/b6_r3_table.py` reads), `scripts/b6_synthetic_dry_run.py`.
@@ -13,7 +12,12 @@ main files; PR #1133 lists every one.
 - Arm-era tools: `joulewise/scheduler_gates.py`, `scripts/reauthor_clean.py`,
   `joulewise/window_duration_margins.py`, `scripts/record_window_duration_margins.py`.
 - Block 5 rigs: `scripts/rehearse_b5_real.py`, `b5_e2e_synthetic.py`,
-  `benchmark_b5_speed_plan.py`, `benchmark_b5_pack_parallel.py`.
+  `benchmark_b5_speed_plan.py`, `benchmark_b5_pack_parallel.py`, the alias
+  `joulewise/b5_analysis/sensitivity_parallel.py`, `tests/b5_analysis/test_speed_plan.py`
+  and `tests/test_b5_seal_landing.py`.
+- Cadence R1 kept the committed-source check in
+  `joulewise/align/apple/cadence_r1_registration.py`. The earlier revision
+  also contained registration and receipt helpers for the retired kit.
 - Draft tools: `scripts/paper_terms_lint.py`, `paper_renumber_refs.py`,
   `paper_prefill_resolvability_projection.py`.
 - One-off tools: `scripts/qwen4_*` parity probes, `corpus_compat_receipt.py`,
