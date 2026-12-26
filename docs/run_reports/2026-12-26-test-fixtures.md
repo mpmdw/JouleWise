@@ -17,7 +17,7 @@ Memory includes interpreter startup. Each run passed every case.
 | --- | ---: | ---: | ---: | ---: |
 | Paper comparison placements | 21 | 15.142 → 1.175 | 15.120 → 1.175 | 35.61 → 26.47 |
 | Generation suite | 25 → 26 | 9.236 → 2.453 | 9.211 → 2.452 | 68.64 → 71.08 |
-| Git fixture maintenance | 6 | 22.806 → 6.404 | 22.286 → 6.039 | 134.53 → 119.16 |
+| Git fixture maintenance | 6 → 7 | 15.104 → 4.391 | 14.797 → 4.065 | 115.36 → 108.58 |
 
 The 12.9× result applies to the placement module. Each document now gets
 one retirement-row index. The parser caches at most 256 immutable rows and
@@ -32,6 +32,30 @@ scope maps for possible matches, including quoted shell strings, bare
 subcommands, f-strings and foldable sums. On both Python 3.13 and 3.14,
 the old and new implementations agreed on 3,064 scanner examples, 12,761
 tokenizer inputs across four vocabulary sizes and 294 placement mutations.
+
+## Disposable Git repositories
+
+A review process exported `GIT_DIR` to read source objects from a
+checkout. Its fixture commands inherited the same path. Even with
+`git -C` pointing at a temporary directory, those commands made
+synthetic commits on the local review branch and changed Git settings.
+The review stopped. The lead preserved the synthetic history, restored
+the local branch, index and settings, and compared the working files
+and tree with the unaffected pushed candidate.
+
+Both shared fixture helpers now refuse inherited paths to repository
+metadata, a worktree, an index, object storage, shallow history or a
+configuration file. Clearing the environment only during initialization
+would still expose later commands in the calling test. To inspect a
+different repository, select it on the individual read command.
+
+On Python 3.13 and 3.14, each of the seven path overrides stopped both
+helpers before the first subprocess. A separate check used a disposable
+repository as the destination of the redirects and verified every
+file's mode and bytes afterwards. The regression test caught removal
+of each key and of either guard. All 52 tests in the two Git fixture
+modules and the out-of-sample module passed on both interpreters.
+The Git fixture timing above includes this additional regression.
 
 ## Shared work and isolation
 

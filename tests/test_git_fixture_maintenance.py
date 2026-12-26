@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import ast
+import os
 import shlex
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tests.git_fixture import GIT_MAINTENANCE_CONTROLS, clone_git_fixture, init_git_fixture
 
@@ -293,6 +295,22 @@ def _git_init_violations(tests_root: Path) -> dict[str, tuple[int, ...]]:
 
 
 class GitFixtureMaintenanceTests(unittest.TestCase):
+    def test_inherited_git_paths_stop_fixture_creation_before_the_first_write(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, target = root / "source", root / "target"
+            for key in (
+                "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+                "GIT_OBJECT_DIRECTORY", "GIT_SHALLOW_FILE", "GIT_CONFIG",
+            ):
+                with self.subTest(key=key), patch.dict(os.environ, {key: str(root / "outside")}), \
+                        patch.object(subprocess, "run") as run:
+                    with self.assertRaisesRegex(RuntimeError, key):
+                        init_git_fixture(target)
+                    with self.assertRaisesRegex(RuntimeError, key):
+                        clone_git_fixture(source, target)
+                    run.assert_not_called()
+
     def test_clone_disables_detached_writers_before_checkout_hooks_run(self) -> None:
         """The clone's own checkout must already have the maintenance fence."""
         with tempfile.TemporaryDirectory() as temporary:
