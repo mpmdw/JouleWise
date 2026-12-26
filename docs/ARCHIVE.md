@@ -1,5 +1,35 @@
 # Archive: retrieving retired repository files
 
+## July 7B decode floor, 2026-12-26
+
+The three generated stages of `configs/campaigns/qwen25_7b_decode_floor_v1`
+are preserved at commit `20132e47765f385d98eb4451b0e64769a3cd571c`.
+The root order lists the runs but omits individual digests. The
+[SHA-256 list](archive/qwen25_7b_decode_floor_v1.sha256) covers all 50 configurations
+and three stage manifests. [Verification and scope](run_reports/2026-12-26-july-7b.md)
+explain which files still have readers.
+
+From the repository root, with that commit and its blobs available locally,
+restore the complete historical directory outside the checkout.
+
+```sh
+(
+  set -eu
+  export GIT_NO_LAZY_FETCH=1
+  dst=$(mktemp -d "${TMPDIR:-/tmp}/jw-july.XXXXXXXXXX")
+  sums="$PWD/docs/archive/qwen25_7b_decode_floor_v1.sha256"
+  git archive --format=tar 20132e47765f385d98eb4451b0e64769a3cd571c \
+    -- configs/campaigns/qwen25_7b_decode_floor_v1 > "$dst/july.tar"
+  tar -xf "$dst/july.tar" -C "$dst"
+  cd "$dst"
+  shasum -a 256 -c "$sums"
+  printf 'Restored in %s\n' "$dst"
+)
+```
+
+The restored files describe a retired experiment. Its July 2026 launch
+instructions are historical.
+
 ## Unused source, 2026-12-25
 
 The [diff for #1133](https://github.com/mpmdw/JouleWise/pull/1133/files) lists all the
