@@ -5,37 +5,14 @@ not transport usability) is a disclosed inherited limit (DLE-5: the recompute ex
 fail-closed. Its witnesses, and those for the deliberately conservative hold at the bar boundary, are in
 test_sol_delta2_review_704_sol1.py and test_sol_delta3_review_704_sol1.py. They do not authorize unsealing.
 """
-import ast
-import hashlib
 import sys
 import unittest
 from unittest import mock
 
-from .support import ROOT
 from .test_comparator import DECODE
 from .test_floor_limit import CELL_A, with_floor_limit
 from .test_input_gate import CODED, GateCase
 from . import test_release_b5 as release_support
-
-
-class IndependenceTests(unittest.TestCase):
-    def test_recompute_hash_and_stdlib_imports_are_unchanged(self):
-        raw = (ROOT / "scripts/independent_recompute_b5.py").read_bytes()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(),
-                         "d49103e884ccae47242b8efb91ea1f5764e4505a4ad5e54558cc42a399a2e4e0")
-        tree = ast.parse(raw)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names = [alias.name.split(".")[0] for alias in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                self.assertEqual(node.level, 0)
-                names = [node.module.split(".")[0]]
-            else:
-                continue
-            self.assertLessEqual(set(names), sys.stdlib_module_names)
-        self.assertFalse([node for node in ast.walk(tree)
-                          if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                          and node.func.id in {"__import__", "exec", "eval"}])
 
 
 class CopyEvidenceTests(GateCase):

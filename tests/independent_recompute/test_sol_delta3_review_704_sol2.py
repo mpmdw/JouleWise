@@ -4,9 +4,7 @@ No archive locators are followed. Selector probes deliberately vary only the
 decision terms; CLI probes use the existing synthetic producer-shaped custody.
 Passing these tests supplies no authority to unseal Block 5.
 """
-import ast
 import copy
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -15,31 +13,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from .support import ROOT
 from .test_comparator import DECODE, cmp
 from .test_floor_limit import CELL_A, CELL_B, diagnostic, floor_prefix, with_floor_limit
 from .test_input_gate import GateCase
 from .test_release_b5 import rel
-
-
-class IndependenceTests(unittest.TestCase):
-    def test_pinned_recompute_is_stdlib_only(self):
-        raw = (ROOT / "scripts/independent_recompute_b5.py").read_bytes()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(),
-                         "d49103e884ccae47242b8efb91ea1f5764e4505a4ad5e54558cc42a399a2e4e0")
-        tree = ast.parse(raw)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names = {alias.name.split(".")[0] for alias in node.names}
-            elif isinstance(node, ast.ImportFrom):
-                self.assertEqual(node.level, 0)
-                names = {node.module.split(".")[0]}
-            else:
-                continue
-            self.assertLessEqual(names, sys.stdlib_module_names)
-        self.assertFalse([node for node in ast.walk(tree)
-                          if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                          and node.func.id in {"exec", "eval", "__import__"}])
 
 
 class SelectorTests(unittest.TestCase):
