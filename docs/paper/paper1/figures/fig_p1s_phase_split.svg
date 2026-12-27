@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1036" viewBox="0 0 900 1036" role="img" aria-label="Dividing power records between phases, the steps of the method, and the timing terms (schematic)">
+<title>Dividing power records between phases, the steps of the method, and the timing terms (schematic)</title>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
+.t{font-size:15px;font-weight:bold}.s{font-size:12px}.xs{font-size:10.5px}.b{font-weight:bold}
+.i{font-style:italic}.note{font-size:10.5px;font-style:italic;fill:#555}
+.grey{fill:#e2e8f0;stroke:#4a5568;stroke-width:1}
+.blue{fill:#dbe8f7;stroke:#2b6cb0;stroke-width:1.2}.orange{fill:#fdebd3;stroke:#c05621;stroke-width:1.2}
+.pf{fill:#eef4fb}.dc{fill:#fdf3e7}
+.line{stroke:#1a1a1a;stroke-width:1.2;fill:none}.dash{stroke:#1a1a1a;stroke-width:1.1;stroke-dasharray:5 4;fill:none}
+.arrow{stroke:#333;stroke-width:1.3;fill:none;marker-end:url(#ah)}
+.arrow2{stroke:#333;stroke-width:1.3;fill:none;marker-end:url(#ah);marker-start:url(#ah)}
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#2b6cb0" stroke-width="2"/></pattern></defs>
+<rect width="900" height="1036" fill="#ffffff"/>
+<text x="20" y="26" class="t" text-anchor="start">(a) Dividing power records between prefill and decode by time overlap</text>
+<line x1="90" y1="290" x2="870" y2="290" class="line"/>
+<line x1="90" y1="290" x2="90" y2="55" class="line"/>
+<text x="870" y="320" class="s" text-anchor="end">time</text>
+<text x="40" y="175" class="s" transform="rotate(-90 40 175)" text-anchor="middle">average power</text>
+<rect x="110" y="140" width="220.00000000000003" height="150" class="grey" rx="0"/>
+<text x="220.0" y="306" class="xs" text-anchor="middle">earlier record</text>
+<rect x="330.0" y="114" width="220.00000000000003" height="176" class="grey" rx="0"/>
+<text x="440.0" y="306" class="xs" text-anchor="middle">the record of the example</text>
+<rect x="550.0" y="158" width="220.00000000000003" height="132" class="grey" rx="0"/>
+<text x="660.0" y="306" class="xs" text-anchor="middle">later record</text>
+<rect x="110" y="44" width="321.2" height="20" class="pf" rx="0"/>
+<rect x="431.2" y="44" width="338.8000000000001" height="20" class="dc" rx="0"/>
+<text x="270.6" y="59" class="s" text-anchor="middle">prefill</text>
+<text x="600.6000000000001" y="59" class="s" text-anchor="middle">decode</text>
+<rect x="330.0" y="114" width="101.19999999999999" height="176" fill="url(#hatch)" opacity="0.85"/>
+<line x1="431.2" y1="40" x2="431.2" y2="290" class="line"/>
+<text x="437.2" y="84" class="xs" text-anchor="start">boundary: end of prefill and start of decode</text>
+<text x="437.2" y="98" class="xs" text-anchor="start">(two consecutive time stamps)</text>
+<path d="M330.0 322 L431.2 322" class="arrow2"/>
+<text x="380.6" y="337" class="xs" text-anchor="middle">46 ms</text>
+<path d="M330.0 348 L550.0 348" class="arrow2"/>
+<text x="440.0" y="363" class="xs" text-anchor="middle">100 ms: the record's time span</text>
+<text x="490.6" y="132" class="xs" text-anchor="middle">average 40 W</text>
+<rect x="346.6" y="204" width="68" height="36" class="grey" rx="3" style="fill:#ffffff"/>
+<text x="380.6" y="220" class="s b" text-anchor="middle">1.84 J</text>
+<text x="380.6" y="235" class="xs" text-anchor="middle">to prefill</text>
+<text x="490.6" y="220" class="s b" text-anchor="middle">2.16 J</text>
+<text x="490.6" y="235" class="xs" text-anchor="middle">to decode</text>
+<rect x="90" y="380" width="780" height="70" class="grey" rx="4" style="fill:#f7f9fb"/>
+<rect x="102" y="390" width="18" height="12" class="grey" rx="0"/>
+<text x="128" y="401" class="xs" text-anchor="start">Gray bar: one power record; its width is the record's time span and its height the average power over that span.</text>
+<rect x="102" y="410" width="18" height="12" fill="url(#hatch)" stroke="#4a5568"/>
+<text x="128" y="421" class="xs" text-anchor="start">Hatched: the energy that would change phase if the boundary were placed 46 ms earlier, a move of g (Section 4.2).</text>
+<text x="102" y="441" class="xs" text-anchor="start">Each record gives each phase its average power times the time it overlaps that phase. Illustrative values (Section 4.1).</text>
+<text x="20" y="490" class="t" text-anchor="start">(b) The steps of Section 4, each with what it produces</text>
+<rect x="20" y="508" width="270" height="112" class="blue" rx="4"/>
+<text x="30" y="527" class="s b" text-anchor="start">1 · Split by overlap</text>
+<text x="30" y="547" class="xs" text-anchor="start">Each run's phase energy, gross</text>
+<text x="30" y="562" class="xs" text-anchor="start">(no idle power subtracted);</text>
+<text x="30" y="577" class="xs" text-anchor="start">at least three records.</text>
+<text x="280" y="612" class="note" text-anchor="end">Section 4.1</text>
+<path d="M290 564.0 L313 564.0" class="arrow"/>
+<rect x="315" y="508" width="270" height="112" class="blue" rx="4"/>
+<text x="325" y="527" class="s b" text-anchor="start">2 · Timing</text>
+<text x="325" y="547" class="xs" text-anchor="start">Calibration bound, clock bound and</text>
+<text x="325" y="562" class="xs" text-anchor="start">spread give each run's timing bound.</text>
+<text x="575" y="612" class="note" text-anchor="end">Section 4.2</text>
+<path d="M585 564.0 L608 564.0" class="arrow"/>
+<rect x="610" y="508" width="270" height="112" class="blue" rx="4"/>
+<text x="620" y="527" class="s b" text-anchor="start">3 · Drift</text>
+<text x="620" y="547" class="xs" text-anchor="start">Reference runs give the drift</text>
+<text x="620" y="562" class="xs" text-anchor="start">allowance; a failed drift check</text>
+<text x="620" y="577" class="xs" text-anchor="start">excludes the session.</text>
+<text x="870" y="612" class="note" text-anchor="end">Section 4.3</text>
+<rect x="20" y="648" width="270" height="112" class="blue" rx="4"/>
+<text x="30" y="667" class="s b" text-anchor="start">4 · Reported energy</text>
+<text x="30" y="687" class="xs" text-anchor="start">Kept repeats and null quads give</text>
+<text x="30" y="702" class="xs" text-anchor="start">m ± (h + B); the attribution floor</text>
+<text x="30" y="717" class="xs" text-anchor="start">is reported beside it.</text>
+<text x="280" y="752" class="note" text-anchor="end">Section 4.4</text>
+<path d="M290 704.0 L313 704.0" class="arrow"/>
+<rect x="315" y="648" width="270" height="112" class="blue" rx="4"/>
+<text x="325" y="667" class="s b" text-anchor="start">5 · Detection floor</text>
+<text x="325" y="687" class="xs" text-anchor="start">Point floor, corner widening,</text>
+<text x="325" y="702" class="xs" text-anchor="start">small-sample factor, drift; the</text>
+<text x="325" y="717" class="xs" text-anchor="start">dominance ratios beside it.</text>
+<text x="575" y="752" class="note" text-anchor="end">Section 4.5</text>
+<path d="M585 704.0 L608 704.0" class="arrow"/>
+<rect x="610" y="648" width="270" height="112" class="orange" rx="4"/>
+<text x="620" y="667" class="s b" text-anchor="start">6 · Comparison</text>
+<text x="620" y="687" class="xs" text-anchor="start">Contrast quads give the mean</text>
+<text x="620" y="702" class="xs" text-anchor="start">difference, two intervals and the</text>
+<text x="620" y="717" class="xs" text-anchor="start">outcome label; direction or none.</text>
+<text x="870" y="752" class="note" text-anchor="end">Section 4.6</text>
+<path d="M745.0 620 L745.0 634 L155.0 634 L155.0 648" class="arrow"/>
+<rect x="20" y="770" width="14" height="10" class="blue" rx="0"/>
+<text x="40" y="779" class="xs" text-anchor="start">blue: computes a number</text>
+<rect x="200" y="770" width="14" height="10" class="orange" rx="0"/>
+<text x="220" y="779" class="xs" text-anchor="start">orange: decides what may be said about two models</text>
+<text x="530" y="779" class="xs" text-anchor="start">Arrows: each step uses the results of the steps before it.</text>
+<text x="20" y="810" class="t" text-anchor="start">(c) The timing terms of Section 4.2 on one session's timeline</text>
+<text x="20" y="854" class="s" text-anchor="start">session</text>
+<line x1="120" y1="850" x2="870" y2="850" class="line"/>
+<rect x="130" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="790" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="144" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="804" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="158" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="818" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="172" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="832" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="186" y="842" width="7" height="16" class="blue" rx="0"/>
+<rect x="846" y="842" width="7" height="16" class="blue" rx="0"/>
+<text x="162" y="836" class="xs" text-anchor="middle">opening calibration</text>
+<text x="822" y="836" class="xs" text-anchor="middle">closing calibration</text>
+<rect x="250" y="844" width="60" height="12" class="grey" rx="0"/>
+<rect x="324" y="844" width="60" height="12" class="grey" rx="0"/>
+<rect x="398" y="844" width="60" height="12" class="grey" rx="0"/>
+<rect x="472" y="844" width="60" height="12" class="orange" rx="0"/>
+<rect x="546" y="844" width="60" height="12" class="grey" rx="0"/>
+<rect x="620" y="844" width="60" height="12" class="grey" rx="0"/>
+<rect x="694" y="844" width="60" height="12" class="grey" rx="0"/>
+<text x="509" y="836" class="xs" text-anchor="middle">Runs (orange: expanded below); neither calibration observes them.</text>
+<text x="495" y="872" class="xs" text-anchor="middle">the two calibrations' bounds give <tspan class="i">b</tspan><tspan font-size="8" baseline-shift="sub">op</tspan></text>
+<line x1="472" y1="856" x2="120" y2="890" class="dash"/>
+<line x1="538" y1="856" x2="870" y2="890" class="dash"/>
+<text x="20" y="906" class="s" text-anchor="start">power</text>
+<text x="20" y="920" class="s" text-anchor="start">records</text>
+<rect x="120" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="195" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="270" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="345" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="420" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="495" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="570" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="645" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="720" y="892" width="75" height="22" class="grey" rx="0"/>
+<rect x="795" y="892" width="75" height="22" class="grey" rx="0"/>
+<path d="M640 926 L720 926" class="arrow2"/>
+<text x="732" y="930" class="xs" text-anchor="start">± <tspan class="i">m</tspan><tspan font-size="8" baseline-shift="sub">clk</tspan>: all records shift together</text>
+<text x="20" y="974" class="s" text-anchor="start">program</text>
+<text x="20" y="988" class="s" text-anchor="start">time stamps</text>
+<line x1="120" y1="970" x2="870" y2="970" class="line"/>
+<line x1="190" y1="956" x2="190" y2="984" class="line"/>
+<line x1="156" y1="950" x2="224" y2="950" class="line"/>
+<line x1="156" y1="945" x2="156" y2="955" class="line"/>
+<line x1="224" y1="945" x2="224" y2="955" class="line"/>
+<text x="190" y="998" class="xs" text-anchor="middle">prefill starts</text>
+<line x1="430" y1="956" x2="430" y2="984" class="line"/>
+<line x1="396" y1="950" x2="464" y2="950" class="line"/>
+<line x1="396" y1="945" x2="396" y2="955" class="line"/>
+<line x1="464" y1="945" x2="464" y2="955" class="line"/>
+<text x="430" y="998" class="xs" text-anchor="middle">prefill ends, decode starts</text>
+<line x1="790" y1="956" x2="790" y2="984" class="line"/>
+<line x1="756" y1="950" x2="824" y2="950" class="line"/>
+<line x1="756" y1="945" x2="756" y2="955" class="line"/>
+<line x1="824" y1="945" x2="824" y2="955" class="line"/>
+<text x="790" y="998" class="xs" text-anchor="middle">decode ends</text>
+<text x="310" y="964" class="xs" text-anchor="middle">prefill</text>
+<text x="610" y="964" class="xs" text-anchor="middle">decode</text>
+<text x="120" y="940" class="xs" text-anchor="start">each time stamp may shift independently by ± <tspan class="i">g</tspan>, where <tspan class="i">g</tspan> = <tspan class="i">b</tspan><tspan font-size="8" baseline-shift="sub">op</tspan> + <tspan class="i">s</tspan></text>
+<text x="890" y="1028" text-anchor="end" class="note">Schematic. No measured data; values illustrative, widths not to scale.</text>
+</svg>

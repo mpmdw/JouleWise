@@ -259,7 +259,7 @@ def row_inventory(table):
     yield from foot[1]
 
 
-def short_table_widths(rows, count):
+def short_table_widths(rows, count, *, line_inches=6.8):
     """Allocate the line to compact labels, then to text with room to wrap."""
     def text_width(text):
         # Approximate the Termes advance in ems. Narrow punctuation and digit
@@ -281,9 +281,9 @@ def short_table_widths(rows, count):
                 samples.append((preferred, token, intact))
             column += span
 
-    # The short table uses 10 pt text and the 6.8 in line, less 8 pt per
+    # Estimate for 10 pt text over the available line, less 8 pt per
     # interior gutter. Use a little headroom for font/heading variation.
-    available = (6.8 * 72.27 - 8 * (count - 1)) / 10
+    available = (line_inches * 72.27 - 8 * (count - 1)) / 10
     minima, preferred, demand = [], [], []
     for samples in columns:
         lengths = sorted(width for width, _, _ in samples)
@@ -313,7 +313,7 @@ def short_table_widths(rows, count):
     return [width / sum(widths) for width in widths]
 
 
-def prepare_table(table, index, *, short=False):
+def prepare_table(table, index, *, short=False, column=False):
     columns = table[2]
     rows = list(row_inventory(table))
     # Keep the established full-report widths.
@@ -321,7 +321,8 @@ def prepare_table(table, index, *, short=False):
     if len(columns) > 1:
         weights[0] = 1.35
         weights[-1] = 1.35
-    fractions = short_table_widths(rows, len(columns)) if short else [weight / sum(weights) for weight in weights]
+    fractions = (short_table_widths(rows, len(columns), line_inches=3.4 if column else 6.8)
+                 if short else [weight / sum(weights) for weight in weights])
     for column, fraction in zip(columns, fractions):
         column[1] = node("ColWidth", fraction)
 
@@ -416,10 +417,10 @@ def manuscript_image(source, target, number, figure_dir, paper1):
     return path
 
 
-def figure(name, image, caption_block=None, *, short=False):
+def figure(name, image, caption_block=None, *, short=False, column=False):
     if image and short and caption_block is not None:
         return [
-            raw(r"\PaperBeginFigure"),
+            raw(r"\PaperBeginColumnFigure" if column else r"\PaperBeginFigure"),
             raw(r"\begin{lrbox}{\PaperFigureCaption}\begin{minipage}{\linewidth}\small\RaggedRight"),
             caption_block,
             raw(r"\end{minipage}\end{lrbox}"),
@@ -428,7 +429,7 @@ def figure(name, image, caption_block=None, *, short=False):
                 r"\ht\PaperFigureCaption-\dp\PaperFigureCaption-2\baselineskip\relax,"
                 rf"keepaspectratio]{{{image}}}"),
             raw(r"\par\smallskip\usebox{\PaperFigureCaption}"),
-            raw(r"\PaperEndFigure"),
+            raw(r"\PaperEndColumnFigure" if column else r"\PaperEndFigure"),
         ]
     if image:
         contents = raw(rf"\includegraphics[width=.97\linewidth,height=.48\textheight,keepaspectratio]{{{image}}}")
@@ -442,6 +443,14 @@ def figure(name, image, caption_block=None, *, short=False):
 
 def image_block(block):
     return block["t"] == "Para" and len(block["c"]) == 1 and block["c"][0]["t"] == "Image"
+
+
+def column_figure(attributes):
+    _, classes, values = attributes
+    # The default preserves full-width figures. A Pandoc image attribute
+    # can request a column explicitly or describe it as half the text width.
+    percent = re.fullmatch(r"(\d+(?:\.\d+)?)%", dict(values).get("width", ""))
+    return "column" in classes or (percent is not None and 0 < float(percent[1]) <= 50)
 
 
 def following_caption(blocks, i, number):
@@ -527,7 +536,7 @@ def include_bytes_captions(document, source, figure_dir, paper1, *, final=False)
     document["blocks"] = output
 
 
-def partition(document, source, work, figure_dir, final, env, paper1, *, short=False):
+def partition(document, source, work, figure_dir, final, env, paper1, *, short=False, short_twocolumn=False):
     blocks = document["blocks"]
     groups = group_tables(blocks)
     if not blocks or blocks[0]["t"] != "Header" or blocks[0]["c"][0] != 1:
@@ -565,14 +574,20 @@ def partition(document, source, work, figure_dir, final, env, paper1, *, short=F
 
     def page_breaking(items):
         # Larger ledgers get full-width pages with repeatable table heads.
-        return any(item["t"] == "Table" and len(list(row_inventory(item["c"]))) >= 8 for item in items)
+        return not short_twocolumn and any(
+            item["t"] == "Table" and len(list(row_inventory(item["c"]))) >= 8 for item in items
+        )
 
     def table_block(block, opening=(), closing=()):
         index = len(table_rows) + 1
         if short and appendix_letter == "B":
             block["c"][0][1].append(LITERAL_TABLE_QUOTES)
-        table_rows[index] = prepare_table(block["c"], index, short=short)
-        return [raw(rf"\PaperBeginTable{{{index}}}"), *opening, block, *closing, raw(r"\PaperEndTable")]
+        # The brief's data and control ledgers have four or more fields.
+        # Compact tables can use a column regardless of their row count.
+        column = short_twocolumn and len(block["c"][2]) <= 3
+        table_rows[index] = prepare_table(block["c"], index, short=short, column=column)
+        marker = "PaperBeginColumnTable" if column else "PaperBeginTable"
+        return [raw(rf"\{marker}{{{index}}}"), *opening, block, *closing, raw(r"\PaperEndTable")]
 
     while i < len(blocks):
         block = blocks[i]
@@ -607,6 +622,14 @@ def partition(document, source, work, figure_dir, final, env, paper1, *, short=F
                 if i + 1 == len(blocks) or blocks[i + 1]["t"] != "OrderedList":
                     raise BuildError("References must contain an ordered list")
                 refs = blocks[i + 1]["c"][1]
+                if short_twocolumn:
+                    # Ship the label with the final reference line, even when
+                    # the bibliography crosses a column or page boundary.
+                    last_entry = refs[-1][-1]
+                    if last_entry["t"] in {"Para", "Plain"}:
+                        last_entry["c"].append(raw(r"\label{paper-brief-references-end}", inline=True))
+                    else:
+                        refs[-1].append(raw(r"\label{paper-brief-references-end}"))
                 parts[part].append(raw(r"\begin{thebibliography}{99}"))
                 for number, entry in enumerate(refs, 1):
                     parts[part].append(raw(rf"\bibitem{{ref-{number}}}"))
@@ -633,7 +656,7 @@ def partition(document, source, work, figure_dir, final, env, paper1, *, short=F
             closing = [raw(r"\PaperWideEnd")] if wide else []
             parts[part].extend([*opening, *table_block(block), *closing])
         elif image_block(block):
-            _, alt, (path, _) = content[0]["c"]
+            attributes, alt, (path, _) = content[0]["c"]
             match = FIGURE_ALT.match(plain(alt))
             if not match:
                 raise BuildError("standalone figure alt text must start with Figure N. or Figure N:")
@@ -658,7 +681,10 @@ def partition(document, source, work, figure_dir, final, env, paper1, *, short=F
                 caption_block = blocks[i]
             else:
                 caption_block = node("Para", [node("Emph", alt)])
-            blocks_for_figure = figure(name, filename, caption_block, short=short)
+            blocks_for_figure = figure(
+                name, filename, caption_block, short=short,
+                column=short_twocolumn and column_figure(attributes),
+            )
             if paper1 and number == "6a" and Path(unquote(path)).name == BYTES_FIGURES["6"]:
                 blocks_for_figure.insert(2, register(label("figure", "6"), part))
             parts[part].extend(blocks_for_figure)
@@ -1032,14 +1058,15 @@ def mark_text_blocks(blocks):
     return set(range(1, count + 1))
 
 
-TABLE_BLOCK = re.compile(r"\\PaperBeginTable\{(\d+)\}\s*(.*?)\\PaperEndTable", re.S)
+TABLE_START = r"\\PaperBegin(Column)?Table\{(\d+)\}"
+TABLE_BLOCK = re.compile(TABLE_START + r"\s*(.*?)\\PaperEndTable", re.S)
 
 
 def lay_out_tex(tex, two_columns, expected, *, short=False):
     seen = Counter()
 
     def replace(match):
-        index, table = match.groups()
+        column, index, table = match.groups()
         seen[int(index)] += 1
         table = table.replace(r"\raggedright", r"\RaggedRight")
         if short:
@@ -1048,17 +1075,19 @@ def lay_out_tex(tex, two_columns, expected, *, short=False):
         if not two_columns or wide:
             return "\\begingroup\\small\n" + table + "\\endgroup"
         # Pandoc's repeated longtable head/foot cannot run in two columns.
-        # The full-width float keeps all rows, the head and the booktabs rules.
+        # A tabular float keeps all rows, the head and the booktabs rules.
         table, count = re.subn(r"\\begin\{longtable\}(?:\[[^\]]*\])?", r"\\begin{tabular}", table)
         if count != 1 or "\\end{longtable}" not in table:
             raise BuildError("unexpected Pandoc LaTeX table structure")
         table = re.sub(r"\\endhead\s*\\bottomrule\\noalign\{\}\s*\\endlastfoot", "", table)
         # Older Pandoc uses columnwidth for p columns, even in a table* float.
-        table = table.replace(r"\columnwidth", r"\textwidth")
+        if not column:
+            table = table.replace(r"\columnwidth", r"\textwidth")
         table = table.replace("\\end{longtable}", "\\bottomrule\\end{tabular}")
         if re.search(r"\\end(?:firsthead|head|foot|lastfoot)", table):
             raise BuildError("unexpected Pandoc LaTeX repeated table head or foot")
-        return "\\begin{table*}[!tp]\n\\centering\\footnotesize\n" + table + "\\end{table*}"
+        name, placement = ("table", "!htbp") if column else ("table*", "!tp")
+        return f"\\begin{{{name}}}[{placement}]\n\\centering\\footnotesize\n{table}\\end{{{name}}}"
 
     result = TABLE_BLOCK.sub(replace, tex)
     if seen != Counter(expected):
@@ -1069,9 +1098,10 @@ def lay_out_tex(tex, two_columns, expected, *, short=False):
     )
     opening = r"\begin{figure*}[!tp]" if two_columns else r"\begin{figure}[!htbp]"
     closing = r"\end{figure*}" if two_columns else r"\end{figure}"
-    return result.replace(r"\PaperBeginFigure", opening + r"\centering").replace(
-        r"\PaperEndFigure", closing,
-    )
+    return (result.replace(r"\PaperBeginFigure", opening + r"\centering")
+            .replace(r"\PaperEndFigure", closing)
+            .replace(r"\PaperBeginColumnFigure", r"\begin{figure}[!htbp]\centering")
+            .replace(r"\PaperEndColumnFigure", r"\end{figure}"))
 
 
 def compile_pdf(name, tex, work, expected_rows, expected_blocks, env):
@@ -1100,6 +1130,27 @@ def compile_pdf(name, tex, work, expected_rows, expected_blocks, env):
     if rendered_blocks != expected_blocks:
         raise BuildError(f"{name} PDF text block mismatch: {len(expected_blocks - rendered_blocks)} missing,"
                          f" {len(rendered_blocks - expected_blocks)} extra")
+    return aux
+
+
+def brief_page_counts(aux, total_pages, has_appendix):
+    def label_page(name):
+        matches = re.findall(rf"(?m)^\\newlabel\{{paper-brief-{name}\}}\{{\{{[^{{}}]*\}}\{{(\d+)\}}", aux)
+        if len(matches) != 1:
+            raise BuildError(f"expected one PDF page label for {name}")
+        return int(matches[0])
+
+    references_end = label_page("references-end")
+    appendix_start = label_page("appendix-start") if has_appendix else None
+    # The appendix starts after a clearpage. Count every flushed body
+    # float, including any float-only pages after the last reference.
+    body_pages = appendix_start - 1 if has_appendix else total_pages
+    if not 1 <= references_end <= body_pages <= total_pages or (
+        has_appendix and appendix_start > total_pages
+    ):
+        raise BuildError("inconsistent brief PDF page labels")
+    return {"body_pages": body_pages, "references_end_page": references_end,
+            "appendix_start_page": appendix_start}
 
 
 def check_pdfs(work, names, targets, expected_links, *, repository_urls=()):
@@ -1263,7 +1314,9 @@ def build(args):
     if not short and args.source_revision is not None:
         raise BuildError("--source-revision is for the short Paper 1 profile")
     name = SHORT_PAPER.stem if short else PAPER.stem
-    split = args.layout == "twocolumn" and not short
+    two_columns = args.layout == "twocolumn"
+    split = two_columns and not short
+    short_twocolumn = short and two_columns
     # Invalidate the previous edition before validation. These exact filenames
     # are reserved for the builder in its dedicated output directory.
     for filename in ("render-report.json", f"{name}.pdf", f"{name}-supplement.pdf"):
@@ -1290,7 +1343,8 @@ def build(args):
     with tempfile.TemporaryDirectory(prefix="paper1-") as tmp:
         work = Path(tmp)
         title, parts, targets, rows, figures = partition(
-            document, source, work, args.figure_dir, args.final, env, paper1, short=short,
+            document, source, work, args.figure_dir, args.final, env, paper1,
+            short=short, short_twocolumn=short_twocolumn,
         )
         if source_tables != len(rows):
             raise BuildError("table inventory changed while splitting the manuscript")
@@ -1298,12 +1352,15 @@ def build(args):
         if len([name for name in targets if name.startswith("paper-ref-")]) != refs:
             raise BuildError("bibliography entry inventory changed during conversion")
 
-        two_columns = args.layout == "twocolumn"
         editions = {"main": name}
+        has_appendix = bool(parts["supplement"])
         if split:
             editions["supplement"] = f"{name}-supplement"
-        elif parts["supplement"]:
-            parts["main"].extend([raw(r"\clearpage"), *parts["supplement"]])
+        elif has_appendix:
+            parts["main"].append(raw(r"\clearpage"))
+            if short_twocolumn:
+                parts["main"].append(raw(r"\label{paper-brief-appendix-start}"))
+            parts["main"].extend(parts["supplement"])
         expected_targets = {
             target: editions[owner if split else "main"] + ".pdf"
             for target, owner in targets.items()
@@ -1339,11 +1396,11 @@ def build(args):
             tex = command("pandoc", "-f", "json", "-t", "latex", "--standalone", "--wrap=none",
                           "--template", str(BUILD / "paper1.tex"), data=json.dumps(converted), input_mode=True)
             printed_fills += tex.count(r"\PaperFillSlot{")
-            table_indices = {int(match[1]) for block in blocks if block["t"] == "RawBlock"
-                             if (match := re.fullmatch(r"\\PaperBeginTable\{(\d+)\}", block["c"][1]))}
+            table_indices = {int(match[2]) for block in blocks if block["t"] == "RawBlock"
+                             if (match := re.fullmatch(TABLE_START, block["c"][1]))}
             tex = lay_out_tex(tex, meta["twocolumn"]["c"], table_indices, **table_layout)
             expected_rows = {(index, row) for index in table_indices for row in range(1, rows[index] + 1)}
-            compile_pdf(name, tex, work, expected_rows, text_markers, env)
+            aux = compile_pdf(name, tex, work, expected_rows, text_markers, env)
 
         if printed_fills != len(placeholders):
             raise BuildError("a draft FILL marker was lost during conversion")
@@ -1370,6 +1427,8 @@ def build(args):
             report.update(word_counts, main_text_definition=MAIN_TEXT_DEFINITION,
                           repository_link_revision=link_revision,
                           repository_link_destinations=len(repository_urls))
+        if short_twocolumn:
+            report.update(brief_page_counts(aux, pages[names[0]], has_appendix))
         for name in names:
             shutil.copyfile(work / name, args.output_dir / name)
         report_file = args.output_dir / "render-report.json"

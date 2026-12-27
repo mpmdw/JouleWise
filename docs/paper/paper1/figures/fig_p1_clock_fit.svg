@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-label="Converting between the wall clock and the monotonic clock (schematic)">
+<title>Converting between the wall clock and the monotonic clock (schematic)</title>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;fill:#1a1a1a}
+.t{font-size:15px;font-weight:bold}.s{font-size:12px}.xs{font-size:10.5px}.note{font-size:10.5px;font-style:italic;fill:#555}
+.i{font-style:italic}
+.grey{fill:#e2e8f0;stroke:#4a5568;stroke-width:1}.blue{fill:#dbe8f7;stroke:#2b6cb0;stroke-width:1.4}
+.red{fill:#fde2e2;stroke:#c53030;stroke-width:1.2}.green{fill:#dcf2e3;stroke:#2f855a;stroke-width:1.4}
+.line{stroke:#1a1a1a;stroke-width:1.2;fill:none}.dash{stroke:#1a1a1a;stroke-width:1.1;stroke-dasharray:5 4;fill:none}
+.fit{stroke:#2b6cb0;stroke-width:1.4;fill:none}.fitd{stroke:#2b6cb0;stroke-width:1.2;stroke-dasharray:6 4;fill:none}
+.arrow{stroke:#333;stroke-width:1.3;fill:none;marker-end:url(#ah)}
+.both{stroke:#333;stroke-width:1.3;fill:none;marker-end:url(#ah);marker-start:url(#ah)}
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect width="900" height="420" fill="#ffffff"/>
+<text x="20" y="26" class="t" text-anchor="start">(a) Each paired reading pins the clock difference to a narrow range</text>
+<line x1="70" y1="330" x2="560" y2="330" class="line"/>
+<line x1="70" y1="330" x2="70" y2="60" class="line"/>
+<text x="560" y="350" class="s" text-anchor="end">monotonic clock (time during the run)</text>
+<text x="34" y="195.0" class="s" transform="rotate(-90 34 195.0)" text-anchor="middle">wall clock − monotonic clock</text>
+<rect x="110" y="215.0" width="10" height="40" class="blue"/>
+<line x1="106" y1="215.0" x2="124" y2="215.0" class="line"/>
+<line x1="106" y1="255.0" x2="124" y2="255.0" class="line"/>
+<rect x="200" y="204.2" width="10" height="40" class="blue"/>
+<line x1="196" y1="204.2" x2="214" y2="204.2" class="line"/>
+<line x1="196" y1="244.2" x2="214" y2="244.2" class="line"/>
+<rect x="290" y="193.4" width="10" height="40" class="blue"/>
+<line x1="286" y1="193.4" x2="304" y2="193.4" class="line"/>
+<line x1="286" y1="233.4" x2="304" y2="233.4" class="line"/>
+<rect x="380" y="182.6" width="10" height="40" class="blue"/>
+<line x1="376" y1="182.6" x2="394" y2="182.6" class="line"/>
+<line x1="376" y1="222.6" x2="394" y2="222.6" class="line"/>
+<rect x="470" y="171.8" width="10" height="40" class="blue"/>
+<line x1="466" y1="171.8" x2="484" y2="171.8" class="line"/>
+<line x1="466" y1="211.8" x2="484" y2="211.8" class="line"/>
+<line x1="85" y1="253.76666666666665" x2="520" y2="170.15" class="fitd"/>
+<line x1="85" y1="223.43333333333334" x2="520" y2="202.65" class="fitd"/>
+<line x1="85" y1="238.6" x2="520" y2="186.4" class="fit"/>
+<text x="95" y="92" class="xs" text-anchor="start">one paired reading: the wall clock is read</text>
+<text x="95" y="106" class="xs" text-anchor="start">between two monotonic-clock readings</text>
+<path d="M150 112 L118 211.0" class="arrow"/>
+<text x="305" y="285.4" class="xs" text-anchor="start">kept lines: each passes through every range</text>
+<path d="M355 273.4 L333 216.84" class="arrow"/>
+<line x1="534" y1="171.8" x2="546" y2="171.8" class="line"/>
+<line x1="534" y1="255.0" x2="546" y2="255.0" class="line"/>
+<path d="M540 173.8 L540 253.0" class="both"/>
+<text x="548" y="217.4" class="s i" text-anchor="start">s</text>
+<text x="70" y="372" class="xs" text-anchor="start">s: the spread of the clock difference over the run, smallest to largest.</text>
+<text x="70" y="388" class="xs" text-anchor="start">A sloped line means the two clocks run at slightly different rates.</text>
+<text x="600" y="26" class="t" text-anchor="start">(b) Placing the first record</text>
+<line x1="600" y1="210" x2="885" y2="210" class="line"/>
+<text x="885" y="198" class="s" text-anchor="end">monotonic clock</text>
+<rect x="690" y="201" width="100" height="18" class="blue"/>
+<circle cx="740.0" cy="210" r="5" fill="#1a1a1a"/>
+<text x="740.0" y="144" class="xs" text-anchor="middle">interval allowed by the kept lines</text>
+<text x="740.0" y="158" class="xs" text-anchor="middle">for the end of the first record</text>
+<path d="M740.0 164 L740.0 196" class="arrow"/>
+<text x="740.0" y="250" class="xs" text-anchor="middle">placed at the middle</text>
+<path d="M740.0 240 L740.0 218" class="arrow"/>
+<path d="M740.0 266 L790 266" class="both"/>
+<text x="765.0" y="282" class="xs" text-anchor="middle">half-width</text>
+<line x1="648" y1="313" x2="648" y2="327" class="line"/>
+<line x1="832" y1="313" x2="832" y2="327" class="line"/>
+<path d="M740.0 320 L830 320" class="both"/>
+<path d="M740.0 320 L650 320" class="both"/>
+<line x1="648" y1="220" x2="648" y2="320" class="dash"/>
+<line x1="832" y1="220" x2="832" y2="320" class="dash"/>
+<text x="740.0" y="342" class="s" text-anchor="middle">± <tspan class="i">m</tspan><tspan class="xs" baseline-shift="sub">clk</tspan></text>
+<text x="605" y="370" class="xs"><tspan class="i">m</tspan><tspan baseline-shift="sub" font-size="8">clk</tspan> = half-width + <tspan class="i">s</tspan> + time-stamp resolution</text>
+<text x="605" y="384" class="xs" text-anchor="start">+ numerical margin: how far the whole series</text>
+<text x="605" y="398" class="xs" text-anchor="start">of records could be shifted.</text>
+<text x="605" y="60" class="xs" text-anchor="start">Each later record follows the one before</text>
+<text x="605" y="74" class="xs" text-anchor="start">by its own measured duration.</text>
+<text x="890" y="412" text-anchor="end" class="note">Schematic. No measured data; all values illustrative, not to scale.</text>
+</svg>

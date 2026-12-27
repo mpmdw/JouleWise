@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="364" viewBox="0 0 900 364" role="img" aria-labelledby="title">
+<title id="title">Four-stage measurement and verification protocol</title>
+<style>
+text{font-family:Helvetica,Arial,sans-serif;font-size:14px;fill:#1a1a1a}
+.heading{font-size:17px;font-weight:bold}.bold{font-weight:bold}
+.note{fill:#4a5568}.code{font-family:monospace}.warning{fill:#993b17;font-weight:bold}
+.card{fill:#f7f9fb;stroke:#cbd5e0}.white{fill:#fff;stroke:#cbd5e0}
+.blue{fill:#dbe8f7;stroke:#2b6cb0}.orange{fill:#fff6ea;stroke:#c05621}
+.green{fill:#dcf2e3;stroke:#2f855a}.red{fill:#fde2e2;stroke:#c53030}
+.axis,.edge,.guide,.arrow,.dash{fill:none}
+.axis{stroke:#4a5568;stroke-width:1.1}.edge{stroke:#1a1a1a;stroke-width:1.5}
+.guide{stroke:#e2e8f0}.dash{stroke:#4a5568;stroke-dasharray:4 3}
+.arrow{stroke:#4a5568;stroke-width:1.5;marker-end:url(#arrow)}
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+ orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#4a5568"/></marker>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+<path d="M0 0 V7" stroke="#c53030" stroke-width="1.4" opacity=".45"/></pattern>
+</defs>
+<rect width="900" height="364" fill="#fff"/>
+<rect x="24" y="13" width="17" height="15" class="blue" stroke-width="2"/>
+<text x="48" y="25" class="" text-anchor="start">Mechanical gate (automated check or stop)</text>
+<rect x="332" y="13" width="17" height="15" class="orange" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="356" y="25" class="" text-anchor="start">Partly rule-based boundary</text>
+<rect x="540" y="13" width="17" height="15" class="red" stroke-width="2" rx="3"/>
+<text x="564" y="25" class="" text-anchor="start">Documented failure</text>
+<line x1="708" y1="20" x2="731" y2="20" class="arrow" />
+<text x="739" y="25" class="" text-anchor="start">Protocol sequence</text>
+<rect x="24" y="44" width="196" height="174" class="blue" rx="6" stroke-width="2"/>
+<rect x="242" y="44" width="196" height="174" class="blue" rx="6" stroke-width="2"/>
+<rect x="678" y="44" width="196" height="174" class="blue" rx="6" stroke-width="2"/>
+<rect x="460" y="44" width="196" height="83" class="orange" rx="6" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="460" y="135" width="196" height="83" class="blue" rx="6" stroke-width="2"/>
+<line x1="220" y1="130" x2="239" y2="130" class="arrow" />
+<path d="M438 130 H448 V87 H457" class="arrow"/>
+<path d="M448 130 V174 H457" class="arrow"/>
+<path d="M656 87 H667 V174 H656" class="axis"/>
+<line x1="667" y1="130" x2="675" y2="130" class="arrow" />
+<text x="35" y="67" class="heading" text-anchor="start">Pre-registration</text>
+<text x="35" y="86" class="heading" text-anchor="start">and pinning</text>
+<text x="35" y="110" class="" text-anchor="start">Rules, floors and exclusions</text>
+<text x="35" y="127" class="" text-anchor="start">fixed before collection</text>
+<text x="35" y="150" class="" text-anchor="start"><tspan data-source="paper1-short.md:252" data-brief-line="28">SHA-256</tspan> checks before and</text>
+<text x="35" y="167" class="" text-anchor="start">after: model files, tokenizer,</text>
+<text x="35" y="184" class="" text-anchor="start">runtime and sampler</text>
+<rect x="44" y="190" width="156" height="22" class="green" rx="10"/>
+<text x="122" y="206" class="" text-anchor="middle">None documented</text>
+<text x="253" y="67" class="heading" text-anchor="start">Unattended <tspan data-source="paper1-short.md:48" data-brief-line="17">M3 Max</tspan></text>
+<text x="253" y="94" class="" text-anchor="start">Physical hazard probes:</text>
+<text x="253" y="111" class="" text-anchor="start">clock, battery, heat,</text>
+<text x="253" y="128" class="" text-anchor="start">contention, disk and sampler</text>
+<text x="253" y="153" class="" text-anchor="start">Agent-process census halts</text>
+<text x="253" y="170" class="" text-anchor="start">primary or pauses replication</text>
+<text x="253" y="187" class="" text-anchor="start">and <tspan data-source="paper1-short.md:186" data-brief-line="28">Study 2</tspan> for a live agent.</text>
+<rect x="262" y="190" width="156" height="22" class="green" rx="10"/>
+<text x="340" y="206" class="" text-anchor="middle">Mechanical gate</text>
+<text x="471" y="67" class="heading" text-anchor="start">Pre-release masking</text>
+<text x="471" y="88" class="" text-anchor="start">Energies, intervals and floors</text>
+<text x="471" y="105" class="" text-anchor="start">withheld until dated releases</text>
+<text x="471" y="122" class="" text-anchor="start">(restricted paths and rules).</text>
+<text x="471" y="157" class="bold" text-anchor="start">Second implementation</text>
+<text x="471" y="178" class="" text-anchor="start">Recomputes core arithmetic</text>
+<text x="471" y="195" class="" text-anchor="start">on shared inputs. Replication</text>
+<text x="471" y="212" class="" text-anchor="start">floors are single-source.</text>
+<text x="689" y="67" class="heading" text-anchor="start">Commitment and</text>
+<text x="689" y="86" class="heading" text-anchor="start">releases</text>
+<text x="689" y="110" class="" text-anchor="start"><tspan data-source="paper1-short.md:186" data-brief-line="28">Study 2</tspan> fit lines hashed and</text>
+<text x="689" y="127" class="" text-anchor="start">pushed to protected branch</text>
+<text x="689" y="144" class="" text-anchor="start">Nov <tspan data-source="paper1-short.md:252" data-brief-line="28">12, 2026</tspan> (GitHub log).</text>
+<text x="689" y="167" class="" text-anchor="start">Releases: Nov <tspan data-source="paper1-short.md:186" data-brief-line="27">8</tspan>, Nov <tspan data-source="paper1-short.md:186" data-brief-line="27">13</tspan>,</text>
+<text x="689" y="184" class="" text-anchor="start">and Dec <tspan data-source="paper1-short.md:186" data-brief-line="27">3, 2026</tspan>.</text>
+<rect x="698" y="190" width="156" height="22" class="green" rx="10"/>
+<text x="776" y="206" class="" text-anchor="middle">None documented</text>
+<path d="M340 218 V230 M460 115 H451 V230 M604 218 V223 H778 V230" fill="none" stroke="#c53030" stroke-dasharray="3 3"/>
+<rect x="226" y="231" width="207" height="110" class="red" rx="5"/>
+<rect x="440" y="231" width="223" height="110" class="red" rx="5"/>
+<rect x="670" y="231" width="204" height="110" class="red" rx="5"/>
+<text x="236" y="250" class="bold" text-anchor="start">Agent census</text>
+<text x="236" y="268" class="" text-anchor="start">Agent processes cost</text>
+<text x="236" y="285" class="" text-anchor="start">sessions. A leaked test</text>
+<text x="236" y="302" class="" text-anchor="start">process went uncounted</text>
+<text x="236" y="319" class="" text-anchor="start">until later.</text>
+<text x="449" y="250" class="bold" text-anchor="start">Masking</text>
+<text x="449" y="268" class="" text-anchor="start">Oct <tspan data-source="paper1-short.md:298" data-brief-line="91">27</tspan>–<tspan data-source="paper1-short.md:298" data-brief-line="91">28</tspan>: timing read for</text>
+<text x="449" y="285" class="" text-anchor="start"><tspan data-source="paper1-short.md:298" data-brief-line="91">Llama-3.3-70B-Instruct†</tspan></text>
+<text x="449" y="302" class="" text-anchor="start">(no energy). Dec <tspan data-source="paper1-short.md:186" data-brief-line="91">3</tspan>: fit-set</text>
+<text x="449" y="319" class="" text-anchor="start">attribution floors (entered</text>
+<text x="449" y="336" class="" text-anchor="start">no interval or verdict).</text>
+<text x="680" y="250" class="bold" text-anchor="start">Comparator (caught)</text>
+<text x="680" y="268" class="" text-anchor="start">Primary halted on <tspan data-source="paper1-short.md:299" data-brief-line="91">six</tspan> defects</text>
+<text x="680" y="285" class="" text-anchor="start">fixed in <tspan data-source="paper1-short.md:299" data-brief-line="91">two</tspan> repairs.</text>
+<text x="680" y="302" class="" text-anchor="start"><tspan data-source="paper1-short.md:186" data-brief-line="28">Study 2</tspan> comparator caught</text>
+<text x="680" y="319" class="" text-anchor="start">its own fault before release.</text>
+<text x="450" y="357" class="note" text-anchor="middle">Schematic, no measured data. Equal-clock-rate bug caught <tspan data-source="paper1-short.md:300" data-brief-line="91">August 2026</tspan>. Full report, <tspan data-source="paper1.md:954" data-brief-line="38">Table 11</tspan> and <tspan data-source="paper1-short.md:296" data-brief-line="38">Section 8.3</tspan>.</text>
+</svg>

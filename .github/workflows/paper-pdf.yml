@@ -93,6 +93,20 @@ jobs:
             --source-revision "$(git rev-parse HEAD)" \
             --output-dir "$RUNNER_TEMP/paper-pdf/short"
 
+      - name: Build brief drafts (two-column)
+        if: ${{ !cancelled() && steps.pdf-tools.outcome == 'success' && inputs.short_fixture == '' }}
+        run: |
+          # Every docs/paper/paper1/paper1-brief-*.md is a complete short draft; each builds to its own folder.
+          shopt -s nullglob
+          status=0
+          for draft in docs/paper/paper1/paper1-brief-*.md; do
+            slug=$(basename "$draft" .md)
+            /usr/bin/python3 -B docs/paper/build/build_paper.py pdf "$draft" --short-paper --layout twocolumn \
+              --source-revision "$(git rev-parse HEAD)" \
+              --output-dir "$RUNNER_TEMP/paper-pdf/$slug" || status=1
+          done
+          exit "$status"
+
       - name: Summarize page and word counts
         if: ${{ !cancelled() && steps.pdf-tools.outcome == 'success' }}
         run: |
@@ -105,8 +119,17 @@ jobs:
           print("### Paper 1 PDF counts\n")
           for report_path in sorted(output.glob("*/render-report.json")):
               report = json.loads(report_path.read_text())
-              for filename, pages in report["pages"].items():
-                  print(f"- {filename}: {pages} pages")
+              if "body_pages" in report:
+                  draft = report_path.parent.name
+                  total = report["pages"]["paper1-short.pdf"]
+                  appendix = report["appendix_start_page"]
+                  appendix_note = (f"appendices start on page {appendix}" if appendix is not None
+                                   else "no appendices")
+                  print(f"- **{draft}**: {report['body_pages']} body pages / {total} total. "
+                        f"References ends on page {report['references_end_page']}; {appendix_note}.")
+              else:
+                  for filename, pages in report["pages"].items():
+                      print(f"- {filename}: {pages} pages")
               if "main_text_words" in report:
                   print(f"- Short paper main text: {report['main_text_words']} words. "
                         f"{report['main_text_definition']}")
