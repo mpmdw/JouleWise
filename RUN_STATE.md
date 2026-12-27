@@ -1052,6 +1052,24 @@ Fable F3 (`Custody.step_ok` has no caller) is carried as an open issue. Delta re
 
 <!-- RUN_STATE TYPED ITEMS: newest first. Add with scripts/run_state_add.py; never edit by hand. -->
 
+816. **Ed's decision (2026-12-26) • ALIGN dates are flexible, 10 January checkpoint is no longer a deadline**
+
+```item
+{"expires_epoch_s": null, "issued_epoch_s": 1798341759, "number": 816, "owner": "lead", "schema": "joulewise.run_state_item.v1", "sets": [], "status": "CLOSED", "supersedes": []}
+```
+
+**Ed's decision, 2026-12-26 (PST), relayed by Opus 5.6.** Verbatim: "all timelines are flexible, align can be not ready til feb if need be". Ed then asked for it to be logged here.
+
+**What changes in item 726.**
+
+- The 2027-01-10 go/no-go checkpoint is no longer a deadline. C1 not having armed by then does not by itself trigger the fallback paper.
+- The internal 2027-02-07 paper target may move.
+- ALIGN readiness may run into February 2027. No replacement date is set.
+
+**What does not change.** The rest of item 726, including the paper's goal, S′ before P1-P4 and the battery-charging attestation, stands. The CSCSU 2027 submission deadline recorded there (2027-02-21) is the conference's own. Item 746 still requires the second W1 re-sign before C1 can arm.
+
+**This releases nothing.** Item 815 and its pointer remain in force. Flexible timelines do not extend or reopen the T17 queue that expired on 2026-12-24, and do not authorize a calibration, I17, an arm, a measurement, outcome access or contact with the Pro. No signed line, pin or registration changes.
+
 815. **Research lead (2026-12-19) • T17 handoff still refused, calibration and I17 remain closed**
 
 ```pointer
